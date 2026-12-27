@@ -9,3 +9,6 @@ descartados/
 disenos/
 nginx.conf
 versionar.py
+
+# El aviso para que el servidor suba los cambios
+despliegue/subir-ahora.txt

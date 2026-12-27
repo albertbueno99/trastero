@@ -6,6 +6,17 @@ set -eu
 cd "$(dirname "$0")/.."
 RAMA="${RAMA:-main}"
 
+# Aviso de subida: quien cambia algo en esta carpeta deja en despliegue/subir-ahora.txt una
+# línea que diga qué ha cambiado, y aquí se sube a GitHub y se pone en marcha.
+AVISO=despliegue/subir-ahora.txt
+if [ -f "$AVISO" ]; then
+  MENSAJE=$(head -n 1 "$AVISO" | tr -d '\r' | cut -c1-200)
+  rm -f "$AVISO"
+  echo "$(date '+%F %T') Subida pedida: ${MENSAJE:-sin descripción}"
+  sh despliegue/subir.sh "${MENSAJE:-Cambios desde el servidor}" </dev/null || echo "$(date '+%F %T') La subida pedida ha fallado"
+  exit 0
+fi
+
 # que no se pisen dos ejecuciones seguidas
 exec 9>/tmp/trastero-actualizar.lock
 flock -n 9 || exit 0
