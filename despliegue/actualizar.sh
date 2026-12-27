@@ -14,12 +14,14 @@ git fetch --quiet origin "$RAMA"
 ANTES=$(git rev-parse HEAD)
 NUEVO=$(git rev-parse "origin/$RAMA")
 [ "$ANTES" = "$NUEVO" ] && exit 0
+# si aquí hay cambios guardados que aún no se han subido, GitHub no trae nada nuevo
+git merge-base --is-ancestor "$NUEVO" "$ANTES" && exit 0
 
 echo "$(date '+%F %T') Actualizando a $NUEVO"
 # Solo avanza si en el servidor no hay cambios hechos a mano; si los hay, se para y lo dice.
 git merge --ff-only "origin/$RAMA"
 
-if git diff --quiet "$ANTES" "$NUEVO" -- Dockerfile docker-compose.yml app/servidor app/package.json
+if git diff --quiet "$ANTES" HEAD -- Dockerfile docker-compose.yml app/servidor app/package.json
 then
   # solo han cambiado páginas o juegos: basta reiniciar para que cargue los juegos nuevos
   docker compose restart web
