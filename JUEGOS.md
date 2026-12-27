@@ -137,6 +137,12 @@ si ha cambiado el servidor), solo cuando hay algo nuevo. Se activa una vez, en e
 sh /opt/servicios/kofufu/despliegue/instalar.sh USUARIO/REPOSITORIO
 ```
 
+Para subir a GitHub lo que se cambie directamente en la carpeta del servidor:
+
+```
+sh /opt/servicios/kofufu/despliegue/subir.sh "qué he cambiado"
+```
+
 Lo que hace queda apuntado en `/var/log/trastero.log`. Desde ese momento no se edita nada
 a mano en la carpeta del servidor: todo entra por el repositorio, o la actualización se
 detendrá al ver cambios sin subir.

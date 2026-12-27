@@ -1,0 +1,11 @@
+.env
+node_modules/
+*.log
+data/
+
+# Sobras de antes del menú: no se suben
+app/publico/
+descartados/
+disenos/
+nginx.conf
+versionar.py
