@@ -1,0 +1,10 @@
+{
+  "name": "kofufu",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "start": "node servidor/index.js",
+    "test": "node --test \"pruebas/*.test.js\""
+  }
+}

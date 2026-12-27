@@ -1,0 +1,9 @@
+/* El estilo es tuyo: el sitio no impone ninguno. */
+body { margin: 0; font: 18px/1.5 system-ui, sans-serif; background: #10202b; color: #eef6fb; }
+header { display: flex; align-items: center; gap: 16px; padding: 12px 20px; background: #0b161e; }
+header a { color: inherit; } header span { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+main { max-width: 560px; margin: 0 auto; padding: 24px 20px; }
+button { font: inherit; font-weight: 700; min-height: 48px; padding: 0 28px; border: 0; border-radius: 12px; background: #ffd166; color: #201600; cursor: pointer; }
+ol { padding: 0; list-style: none; display: grid; gap: 8px; }
+li { display: flex; align-items: center; gap: 12px; background: #1a2f3d; border-radius: 12px; padding: 8px 14px; } li b { margin-left: auto; }
+.av { width: 36px; height: 36px; border-radius: 50%; }

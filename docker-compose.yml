@@ -1,0 +1,26 @@
+name: kofufu
+services:
+  web:
+    build: .
+    container_name: kofufu
+    restart: unless-stopped
+    environment:
+      # La dirección con la que se entra desde fuera, sin barra final.
+      URL_PUBLICA: https://trastero.las3sytes.com
+      # El nombre que sale en el menú.
+      NOMBRE_SITIO: El Trastero
+    ports:
+      # Solo local: desde fuera entra el túnel de Cloudflare.
+      - "127.0.0.1:3017:3017"
+    volumes:
+      # Cuentas, partidas y fotos. Es lo único que hay que guardar en las copias.
+      - ./data:/data
+      # En vivo: los cambios de aspecto se ven al recargar, sin reconstruir.
+      - ./app/web:/app/web:ro
+      # Los juegos añadidos. Su página se ve al recargar; un juego nuevo o un cambio en su servidor.js pide reiniciar.
+      - ./app/juegos:/app/juegos:ro
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
