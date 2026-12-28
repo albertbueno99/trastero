@@ -35,7 +35,7 @@ export function crearTablero(lienzo, R) {
   const blanco = new T.MeshStandardMaterial({ color: '#ffffff', flatShading: true, roughness: .85 });
   const aux = new T.Object3D(), color = new T.Color();
 
-  /* ---------- modelos del paquete KayKit (CC0): llegan después y entonces se rehace el tablero ---------- */
+  /* ---------- modelos de Kenney (losetas, edificios, naturaleza) y figuras de KayKit, todo CC0: llegan después y entonces se rehace el tablero ---------- */
   const MOD = {}, matTribu = new Map(), matFig = {}, ROPA = ['barbarian', 'knight', 'mage', 'rogue']; let atlas = null, api = null;
   const hsl = (r, g, b) => { const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn; if (!d) return [0, 0, l]; const s = d / (1 - Math.abs(2 * l - 1)), h = mx === r ? ((g - b) / d + 6) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; return [h / 6, s, l]; };
   const rgb = (h, s, l) => { const f = n => { const k = (n + h * 12) % 12; return l - s * Math.min(l, 1 - l) * Math.max(-1, Math.min(k - 3, 9 - k, 1)); }; return [f(0), f(8), f(4)]; };
@@ -45,11 +45,12 @@ export function crearTablero(lienzo, R) {
     if (!matTribu.has(k)) {
       const c = document.createElement('canvas'); c.width = atlas.width; c.height = atlas.height;
       const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(atlas, 0, 0);
-      if (tinta) {
-        const d = x.getImageData(0, 0, c.width, c.height), v = d.data, n = parseInt(tinta.slice(1), 16), [th, ts, tl] = hsl((n >> 16) / 255, (n >> 8 & 255) / 255, (n & 255) / 255);
+      {
+        const d = x.getImageData(0, 0, c.width, c.height), v = d.data, n = parseInt((tinta || '#000000').slice(1), 16), [th, ts, tl] = hsl((n >> 16) / 255, (n >> 8 & 255) / 255, (n & 255) / 255);
         for (let i = 0; i < v.length; i += 4) {
           const [h, s, l] = hsl(v[i] / 255, v[i + 1] / 255, v[i + 2] / 255);
-          if (h > .5 && h < .72 && s > .22) { const [a, b, e] = rgb(th, Math.min(1, ts * (.6 + s * .6)), Math.min(.92, l * (.55 + tl))); v[i] = a * 255; v[i + 1] = b * 255; v[i + 2] = e * 255; }
+          if (tinta && h > .585 && h < .78 && s > .4 && l < .85) { const [a, b, e] = rgb(th, Math.min(1, ts * (.6 + s * .6)), Math.min(.92, l * (.55 + tl))); v[i] = a * 255; v[i + 1] = b * 255; v[i + 2] = e * 255; }
+          else if (h > .36 && h < .52 && s > .3) { const [a, b, e] = rgb(h - .1, s * .66, Math.min(.9, l * 1.04)); v[i] = a * 255; v[i + 1] = b * 255; v[i + 2] = e * 255; } // el verde azulado del paquete, a verde de prado
         }
         x.putImageData(d, 0, 0);
       }
@@ -61,7 +62,7 @@ export function crearTablero(lienzo, R) {
   const listo = (async () => {
     const v = new URL(import.meta.url).search;
     const foto = n => new Promise((ok, mal) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => mal(new Error('sin textura')); i.src = `/kofutopia/${n}.png` + v; });
-    const [d, img, d2, ...fotos] = await Promise.all([fetch('/kofutopia/modelos.json' + v).then(q => q.json()), foto('kaykit'), fetch('/kofutopia/figuras.json' + v).then(q => q.json()), ...ROPA.map(n => foto('fig-' + n))]);
+    const [d, img, d2, ...fotos] = await Promise.all([fetch('/kofutopia/modelos.json' + v).then(q => q.json()), foto('kenney'), fetch('/kofutopia/figuras.json' + v).then(q => q.json()), ...ROPA.map(n => foto('fig-' + n))]);
     ROPA.forEach((n, i) => { const tx = new T.Texture(fotos[i]); tx.flipY = false; tx.colorSpace = T.SRGBColorSpace; tx.needsUpdate = true; matFig[n] = new T.MeshStandardMaterial({ map: tx, roughness: .8 }); });
     for (const dd of [d, d2]) desempaqueta(dd);
     atlas = img;
@@ -101,26 +102,23 @@ export function crearTablero(lienzo, R) {
   const casa = (P, x, y, z, a, tejado, g = 0) => { P.push(['caja', PARED, [a, a * .8, a], [x, y + a * .4, z], g], ['cono4', tejado, [a * 1.55, a * .7, a * 1.55], [x, y + a * 1.15, z], g + Math.PI / 4]); };
 
   /** Un modelo del paquete, con el ancho que debe ocupar en la casilla. */
-  const M = (P, n, tinta, ancho, x, y, z, g = 0, alto = 1, tono) => { const k = ancho / MOD[n].ancho; P.push(['@' + n, tinta, [k, k * alto, k], [x, y, z], g, 0, tono]); };
+  const M = (P, n, tinta, ancho, x, y, z, g = 0, alto = 1, tono) => { const k = ancho / MOD[n].ancho; P.push(['@' + n, tinta, [k, k * alto, k], [x, y - Math.min(0, MOD[n].mn[1]) * k * alto, z], g, 0, tono]); };
+  /* Los edificios de Kenney son la loseta entera; el agua y la tierra pelada son más bajas que la hierba. */
+  const LOSA = { coto: 'building-cabin', pesqueria: 'building-dock', puerto: 'building-port', aserradero: 'dirt-lumber', mina: 'building-mine', mercado: 'building-market', cuartel: 'building-archery', molino: 'building-mill', torre: 'building-tower', templo: 'building-wizard-tower', maravilla: 'building-castle', cantera: 'stone-rocks' };
+  const BAJA = /^(water|dirt|building-dock|building-port)/;
   function edificio(P, que, x, h, z, tinta) {
     const c = (g, col, s, p, r, rz) => P.push([g, col, s, [x + p[0], h + p[1], z + p[2]], r, rz]);
     const m = (n, ancho, a = 0, b = 0, g = 0, col = tinta) => M(P, n, col, ancho * .8, x + a * .85, h, z + b * .85 - .04, g);
-    if (atlas) switch (que) {
-      case 'huerto': for (const [a, b] of [[-.24, -.24], [.22, -.16], [-.04, .2]]) { m('tree_single_B', .26, a, b, a * 9, null); c('octa', '#d8423b', [.07, .07, .07], [a + .08, .3, b + .08]); c('octa', '#d8423b', [.06, .06, .06], [a - .07, .25, b + .09]); } m('crate_A_big', .13, .28, .28, .4, null); return;
-      case 'granja': m('building_grain', .9, 0, 0, 0, null); m('home_A', .26, -.27, -.3); return;
-      case 'coto': m('tent', .36, -.16, -.16, .5, null); m('target', .2, .24, -.02, -.6, null); m('weaponrack', .2, .12, .28, .3, null); m('bucket_arrows', .1, -.2, .26, 0, null); return;
-      case 'aserradero': m('lumbermill', .66, -.06, -.12); m('resource_lumber', .3, .22, .3, .3, null); return;
-      case 'cantera': m('resource_stone', .36, .16, .12, .4, null); m('rock_single_C', .3, -.18, .22, 1, null); m('rock_single_D', .22, .3, -.2, 2, null); m('wheelbarrow', .13, -.26, -.1, .8, null); return;
-      case 'mina': m('mine', .86, 0, -.04); return;
-      case 'mercado': m('market', .84, 0, -.06); return;
-      case 'cuartel': m('barracks', .76, 0, -.08); return;
-      case 'molino': m('windmill', .64, 0, -.1); return;
-      case 'torre': m('tower_A', .46, 0, -.12); return;
-      case 'templo': m('church', .6, 0, -.1); return;
-      case 'maravilla': m('castle', .84, 0, -.04); c('octa', ORO, [.14, .2, .14], [0, 1.82, -.04]); return;
-      case 'campamento': m('tent', .4, -.08, -.1, .4); m('crate_A_big', .13, .26, .06, .5, null); m('barrel', .11, .2, .28, 0, null); m('flag_blue', .22, -.3, .24, 1.2); return;
-      case 'pesqueria': m('barrel', .1, .22, .12, 0, null); m('crate_B_small', .09, -.3, .1, .3, null); break;
-      case 'puerto': m('crate_A_big', .12, .08, .02, .3, null); m('barrel', .1, -.02, -.02, 0, null); break;
+    if (atlas) {
+      switch (que) {
+        case 'huerto': for (const [a, b] of [[-.26, -.24], [.24, -.18], [-.02, .24]]) { m('tree_default', .3, a, b, a * 9, null); c('octa', '#e0433e', [.06, .06, .06], [a * .85 + .08, .3, b * .85 + .04]); c('octa', '#e0433e', [.05, .05, .05], [a * .85 - .07, .26, b * .85 + .06]); } m('fence_simple', .5, 0, .16, 0, null); return;
+        case 'campamento': m('tent_detailedOpen', .46, -.1, -.14, .5, null); m('campfire_stones', .2, .22, .1, 0, null); c('cono4', '#ff9a3c', [.06, .1, .06], [.19, .07, .05]); m('log_stack', .2, -.24, .26, 1, null); m('flag', .1, .32, -.26, 1.2); return;
+        case 'cantera': m('stone_largeA', .34, -.18, .2, 1, null); c('caja', '#c9cfe0', [.16, .1, .12], [.2, .05, .2], .4); c('caja', '#b9c0d4', [.12, .08, .12], [.24, .14, .18], .9); m('log_stack', .18, .28, -.2, .6, null); return;
+        case 'granja': c('hex', '#b9824f', [.8, .012, .8], [0, .006, 0]); for (const a of [-.22, 0, .22]) c('caja', '#a06f42', [.62 - Math.abs(a) * .5, .02, .09], [.04, .014, a + .06]); for (const a of [-.22, 0, .22]) c('caja', '#e2c35a', [.56 - Math.abs(a) * .5, .05, .05], [.04, .04, a + .06]); m('unit-house', .2, -.3, -.3, .6); return;
+        case 'mina': c('octa', ORO, [.1, .13, .1], [.2, .08, .26]); c('octa', ORO, [.08, .1, .08], [.06, .06, .32]); return;
+        case 'maravilla': c('octa', ORO, [.16, .24, .16], [0, .98, 0]); return;
+      }
+      return;
     }
     switch (que) {
       case 'campamento': c('cono', tinta, [.4, .32, .4], [0, .16, 0]); break;
@@ -143,11 +141,11 @@ export function crearTablero(lienzo, R) {
   function recurso(P, r, x, h, z) {
     const c = (g, col, s, p, ry, rz) => P.push([g, col, s, [x + p[0], h + p[1], z + p[2]], ry, rz]);
     if (atlas) {
-      if (r === 'fruta') { M(P, 'tree_single_B', null, .26, x + .2, h, z + .2); c('octa', '#d8423b', [.07, .07, .07], [.28, .3, .28]); c('octa', '#d8423b', [.06, .06, .06], [.13, .26, .29]); return; }
-      if (r === 'cultivo') { M(P, 'building_grain', null, .4, x + .2, h, z + .2); return; }
-      if (r === 'mineral') { M(P, 'rock_single_C', null, .28, x + .2, h, z + .24, 1); c('octa', ORO, [.1, .13, .1], [.28, .14, .3]); c('octa', ORO, [.08, .1, .08], [.12, .1, .34]); return; }
-      if (r === 'pesca') { M(P, 'waterlily_B', null, .16, x - .2, h, z + .1); M(P, 'waterlily_A', null, .12, x + .3, h, z - .2); }
-      if (r === 'caza') M(P, 'tree_single_A_cut', null, .1, x + .05, h + .03, z + .32);
+      if (r === 'fruta') { M(P, 'tree_default', null, .3, x + .2, h, z + .18); c('octa', '#e0433e', [.06, .06, .06], [.27, .26, .25]); c('octa', '#e0433e', [.05, .05, .05], [.12, .22, .26]); M(P, 'plant_bushSmall', null, .16, x - .22, h, z + .26, 1); return; }
+      if (r === 'cultivo') { c('hex', '#b9824f', [.42, .012, .42], [.12, .006, .2]); for (const a of [.1, .2, .3]) c('caja', '#e2c35a', [.3, .05, .045], [.12, .035, a]); return; }
+      if (r === 'mineral') { M(P, 'rock_smallA', null, .28, x + .2, h, z + .24, 1); c('octa', ORO, [.1, .13, .1], [.28, .12, .3]); c('octa', ORO, [.08, .1, .08], [.12, .08, .34]); return; }
+      if (r === 'pesca') { M(P, 'lily_large', null, .16, x - .2, h, z + .1); M(P, 'lily_small', null, .1, x + .3, h, z - .2); }
+      if (r === 'caza') M(P, 'stump_round', null, .12, x - .14, h, z + .3);
     }
     if (r === 'fruta') { c('ico', '#5aa24f', [.26, .2, .26], [.18, .1, .18]); c('octa', '#d8423b', [.08, .08, .08], [.26, .18, .2]); c('octa', '#d8423b', [.07, .07, .07], [.14, .2, .26]); }
     else if (r === 'cultivo') for (const a of [.06, .18, .3]) c('caja', '#e2c35a', [.3, .1, .05], [.18, .05, a]);
@@ -159,20 +157,19 @@ export function crearTablero(lienzo, R) {
   /** Árboles, montes y detalles del terreno con los modelos del paquete. */
   function adorno(P, s, c, x, y, cx, cz, h) {
     const lleno = c.e || c.ci, q = azar(x, y, 3);
-    if (c.t === 'b') (lleno ? [[-.3, -.3], [.3, -.3], [0, -.42]] : [[-.3, -.26], [.3, -.26], [0, -.4], [.4, .02], [-.4, .02], [.26, .3], [-.26, .3]]).forEach(([a, b], i) => {
+    if (c.t === 'b' && !c.e) (c.ci ? [[-.3, -.3], [.3, -.3], [0, -.42]] : [[-.3, -.26], [.3, -.26], [0, -.4], [.4, .02], [-.4, .02], [.26, .3], [-.26, .3]]).forEach(([a, b], i) => {
       if (c.r && i > 4) return;
-      const k = .2 + azar(x, y, i) * .08;
-      M(P, i % 3 === 1 ? 'tree_single_B' : 'tree_single_A', null, k, cx + a + (azar(x, y, i + 9) - .5) * .06, h + .02, cz + b, azar(x, y, i + 5) * 6);
+      const k = azar(x, y, i), n = i % 3 === 1 ? 'tree_pineRoundC' : i % 5 === 3 ? 'tree_pineSmallA' : 'unit-tree';
+      M(P, n, null, (n === 'unit-tree' ? .17 : .2) + k * .06, cx + a + (azar(x, y, i + 9) - .5) * .06, h, cz + b, azar(x, y, i + 5) * 6);
     });
-    else if (c.t === 'm') { const n = ['mountain_A', 'mountain_B', 'mountain_C', 'mountain_A_grass'][Math.floor(q * 4)]; if (c.e) M(P, n, null, .4, cx - .24, h, cz - .26, x); else { M(P, n, null, .62, cx, h, cz - .14, Math.floor(q * 16) * 1.0472, .8); M(P, 'rock_single_C', null, .16, cx + .3, h, cz + .2, y); } }
     else if (c.t === 'l' && !lleno && !c.r && !c.ru && !c.c) {
-      if (q < .07) M(P, 'rock_single_' + 'ABCD'[Math.floor(q * 57)], null, .16, cx + .26, h, cz - .26, x);
-      else if (q < .14) M(P, 'tree_single_A', null, .2, cx - .28, h + .02, cz - .28, y);
-      else if (q > .8) M(P, q > .9 ? 'hill_single_A' : 'hill_single_B', null, .46, cx - .08, h, cz - .18, x);
+      const a = q * 40, px = cx + Math.cos(a) * .3, pz = cz + Math.sin(a) * .28;
+      if (q < .07) M(P, q < .035 ? 'rock_smallA' : 'rock_smallB', null, .18, px, h, pz, x);
+      else if (q < .14) M(P, 'plant_bush', null, .18, px, h, pz, x);
+      else if (q < .26) { M(P, ['flower_redA', 'flower_yellowA', 'flower_purpleA'][Math.floor(q * 50) % 3], null, .1, px, h, pz, x); M(P, 'flower_yellowA', null, .09, px + .1, h, pz + .06, y); }
+      else if (q < .31) M(P, 'tree_oak', null, .24, px, h, pz - .08, y);
     } else if (c.t === 'a' && !lleno && !c.r) {
-      if (q < .16) { M(P, 'waterlily_A', null, .13, cx - .22, h, cz + .2, x); M(P, 'waterlily_B', null, .16, cx + .12, h, cz + .3, y); }
-      else if (q > .88) M(P, 'waterplant_B', null, .1, cx + .3, h, cz - .26, x);
-      else if (q > .8) M(P, 'rock_single_A', null, .22, cx - .26, h, cz - .24, y);
+      if (q > .84) { M(P, 'lily_large', null, .15, cx - .22, h, cz + .2, x); M(P, 'lily_small', null, .1, cx + .12, h, cz + .3, y); }
     }
   }
   function montar(s) {
@@ -187,7 +184,11 @@ export function crearTablero(lienzo, R) {
       const h = alto(c, x, y);
       const clima = Math.sin(x * .45 + n) * Math.cos(y * .38 + .7), tono = c.t === 'l' && clima > .45 ? SECO : c.t === 'l' && clima < -.5 ? FRESCO : TONO[c.t];
       const agua = c.t === 'a' || c.t === 'p', v2 = azar(x, y, 7);
-      if (atlas) { if (agua) M(P, 'hex_water', null, 1.1547, cx, h + .1, cz, 0, 1, c.t === 'p' ? ['#7f9fe0', '#7898da', '#86a6e6'][q] : ['#d8f0ff', '#cdeaff', '#e2f5ff'][q]); else M(P, 'hex_grass', null, 1.1547, cx, h, cz, 0, 1, c.t === 'm' ? ['#bdb6a6', '#b3ac9c', '#c6bfb0'][q] : c.t === 'b' ? ['#9fc98f', '#96c286', '#a8d098'][q] : clima > .45 ? ['#e6e4a8', '#dedc9e', '#ecebb4'][q] : clima < -.4 ? ['#b4dc98', '#aad58e', '#bde2a2'][q] : ['#cfe6a0', '#c6e096', '#d7ebaa'][q]); }
+if (atlas) {
+        const q3 = azar(x, y, 3), obra = c.e && LOSA[c.e], nom = obra || (agua ? (!c.r && !c.e && q3 < .06 ? 'water-rocks' : 'water') : c.t === 'm' ? (q3 < .55 ? 'stone-mountain' : q3 < .8 ? 'stone-hill' : 'stone-rocks') : 'grass'), y0 = h - (BAJA.test(nom) ? .1 : .2);
+        if (y0 > .005) P.push(['hex', ['#a8623f', '#a05c3b', '#b06843'][q], [.99, y0, .99], [cx, y0 / 2, cz]]);
+        M(P, nom, obra ? tinta(c.o ?? -1) : null, 1.1547, cx, y0, cz, c.t === 'm' && !obra ? Math.floor(q3 * 60) % 6 * 1.0472 : 0, 1, c.t === 'p' ? ['#8fa6e6', '#889fe0', '#96adea'][q] : agua || c.t === 'm' || obra ? '#ffffff' : c.t === 'b' ? ['#dcefd0', '#d4e9c8', '#e2f3d8'][q] : clima > .45 ? ['#fff6c0', '#fbf0b6', '#fff8cc'][q] : clima < -.4 ? ['#e4f6dc', '#dcf0d4', '#eaf9e4'][q] : ['#ffffff', '#f6fbee', '#fbfdf2'][q]);
+      }
       else if (c.t === 'a' || c.t === 'p') P.push(['hex', tono[q], [.97, h, .97], [cx, h / 2, cz]]);
       else P.push(['hex', (c.t === 'm' ? ROCA : TIERRA)[q], [.98, h - .04, .98], [cx, (h - .04) / 2, cz]], ['hex', tono[q], [.93, .04, .93], [cx, h - .02, cz]]);
       if (atlas) adorno(P, s, c, x, y, cx, cz, h);
@@ -197,22 +198,23 @@ export function crearTablero(lienzo, R) {
         P.push(['cil', '#6e4526', [.05, .12, .05], [tx, h + .06, tz]], ['cono', i % 2 ? HOJA : '#357a43', [.26 * k, .4 * k, .26 * k], [tx, h + .12 + .2 * k, tz]]);
       });
       if (c.t === 'm' && !atlas) { const k = c.e ? .6 : 1, a = c.e ? -.2 : 0; P.push(['cono4', '#8f8474', [.62 * k, .5 * k, .62 * k], [cx - .12 + a, h + .25 * k, cz - .1 + a], .4], ['cono4', '#f4f1ea', [.22 * k, .18 * k, .22 * k], [cx - .12 + a, h + .42 * k, cz - .1 + a], .4]); if (!c.e) P.push(['cono4', '#7d7365', [.44, .34, .44], [cx + .22, h + .17, cz + .16], 1], ['cono4', '#f4f1ea', [.15, .12, .15], [cx + .22, h + .29, cz + .16], 1]); }
-      if (!agua && !c.ci) { // manchas de hierba, matas, flores y piedras: que una casilla vacía no sea una tabla
+      if (!agua && !c.ci && !atlas) { // manchas de hierba, matas, flores y piedras: que una casilla vacía no sea una tabla
         const libre = !c.e && !c.ru, n1 = c.t === 'm' ? 2 : libre ? 5 : 2;
         for (let i = 0; i < n1; i++) { const a = azar(x, y, 20 + i) * 6.283, d = .2 + azar(x, y, 30 + i) * .2, k = .1 + azar(x, y, 40 + i) * .12; P.push(['hex', c.t === 'm' ? '#8f897b' : c.t === 'b' ? ['#5f9440', '#578b3a'][i % 2] : clima > .45 ? ['#b3ae5c', '#a8a352'][i % 2] : ['#86ad3e', '#7ba236', '#90b648'][i % 3], [k * 1.6, .012, k], [cx + Math.cos(a) * d, h + .006, cz + Math.sin(a) * d * .9], a]); }
-        if (c.t !== 'm') for (let i = 0; i < (libre ? 6 : 3); i++) { const a = azar(x, y, 50 + i) * 6.283, d = .3 + azar(x, y, 60 + i) * .14, tx = cx + Math.cos(a) * d, tz = cz + Math.sin(a) * d * .9, s1 = .035 + azar(x, y, 70 + i) * .03; P.push(['cono4', i % 2 ? '#6fae4f' : '#5c9c45', [s1, s1 * 2.4, s1], [tx, h + s1 * 1.2, tz], a]); if (i % 3 === 0 && c.t === 'l') P.push(['octa', ['#f6e27a', '#f2a7c0', '#ffffff'][Math.floor(v2 * 3)], [.03, .03, .03], [tx + .05, h + .035, tz + .02]]); }
+        if (c.t !== 'm') for (let i = 0; i < (libre ? 3 : 0); i++) { const a = azar(x, y, 50 + i) * 6.283, d = .3 + azar(x, y, 60 + i) * .14, tx = cx + Math.cos(a) * d, tz = cz + Math.sin(a) * d * .9, s1 = .035 + azar(x, y, 70 + i) * .03; P.push(['cono4', i % 2 ? '#6fae4f' : '#5c9c45', [s1, s1 * 2.4, s1], [tx, h + s1 * 1.2, tz], a]); if (i % 3 === 0 && c.t === 'l') P.push(['octa', ['#f6e27a', '#f2a7c0', '#ffffff'][Math.floor(v2 * 3)], [.03, .03, .03], [tx + .05, h + .035, tz + .02]]); }
         if (v2 > .55) P.push(['ico', '#a7a195', [.07, .05, .06], [cx + .33 * Math.cos(v2 * 40), h + .02, cz + .3 * Math.sin(v2 * 40)], v2 * 9]);
       }
       const lados = R.vecinas(x, y).map(([a, b]) => { const dx = wx(a, b) - cx, dz = wz(b) - cz; return { v: R.cas(s, a, b), dx, dz }; });
       if (agua) { for (const { v, dx, dz } of lados) if (v && v.t !== 'a' && v.t !== 'p') P.push(['caja', '#e6d59c', [.56, .04, .13], [cx + dx * .44, h + .012, cz + dz * .44], Math.atan2(dx, dz)], ['caja', '#f8fbff', [.4, .012, .035], [cx + dx * .3, h + .008, cz + dz * .3], Math.atan2(dx, dz)]); if (v2 > .5) P.push(['caja', '#f2f8ff', [.2, .01, .03], [cx - .1 + v2 * .2, h + .006, cz + .1 - v2 * .3], .3], ['caja', '#f2f8ff', [.13, .01, .025], [cx + .12, h + .006, cz - .16 + v2 * .2], .3]); }
       if (c.c) { let alguno = false; for (const { v, dx, dz } of lados) if (v && (v.c || v.ci)) { alguno = true; P.push(['caja', '#b08a56', [.52, .02, .13], [cx + dx * .25, h + .012, cz + dz * .25], Math.atan2(-dz, dx)]); } P.push(['cil', '#b08a56', [alguno ? .15 : .3, .02, alguno ? .15 : .3], [cx, h + .012, cz]]); }
       if (c.e) edificio(P, c.e, cx, h, cz, tinta(c.o)); else if (c.r) recurso(P, c.r, cx, h, cz);
-      if (c.ru && atlas) M(P, 'building_destroyed', null, .72, cx, h, cz - .06, x);
+      if (c.ru && atlas) { M(P, 'statue_columnDamaged', null, .14, cx - .2, h, cz - .14, x); M(P, 'statue_column', null, .14, cx + .16, h, cz - .2, y); M(P, 'statue_block', null, .2, cx + .08, h, cz + .2, x + y); M(P, 'stone_smallA', null, .16, cx - .22, h, cz + .22, y); }
       else if (c.ru) for (const [a, b, al] of [[-.18, -.1, .3], [.12, -.16, .16], [.06, .16, .22]]) P.push(['cil', '#b9b2a2', [.1, al, .1], [cx + a, h + al / 2, cz + b]]);
-      if (c.rq) P.push(['cil', PIEDRA, [.22, .08, .22], [cx, h + .04, cz]], ['octa', ORO, [.16, .24, .16], [cx, h + .26, cz]]);
+      if (c.rq && atlas) { M(P, 'statue_obelisk', null, .16, cx, h, cz - .08, 0); P.push(['octa', ORO, [.12, .16, .12], [cx, h + .56, cz - .08]]); }
+      else if (c.rq) P.push(['cil', PIEDRA, [.22, .08, .22], [cx, h + .04, cz]], ['octa', ORO, [.16, .24, .16], [cx, h + .26, cz]]);
       if (c.o != null) { // la linde del territorio
         const col = tinta(c.o);
-        for (const { v, dx, dz } of lados) if (!v || v.d !== c.d) P.push(['caja', col, [.5, .035, .055], [cx + dx * .445, h + .018, cz + dz * .445], Math.atan2(dx, dz)]);
+        for (const { v, dx, dz } of lados) if (!v || v.d !== c.d) P.push(['caja', col, [.56, .05, .085], [cx + dx * .44, h + .025, cz + dz * .44], Math.atan2(dx, dz)], ['caja', '#fff8e6', [.56, .054, .018], [cx + dx * .385, h + .027, cz + dz * .385], Math.atan2(dx, dz)]);
       }
     }
     for (const c of s.ciudades) { // casitas alrededor, con el centro libre para la guarnición
@@ -220,8 +222,8 @@ export function crearTablero(lienzo, R) {
       P.push(['hex', '#d9c9a3', [.86, .02, .86], [cx, h + .01, cz]]);
       if (atlas) {
         const n = c.dueno < 0 ? 3 : Math.min(7, c.nivel + 2), a0 = 1.5708 + 6.283 / n / 2;
-        for (let i = 0; i < n; i++) { const a = a0 + i / n * 6.283, r = .33, mo = c.cap && i === Math.floor(n / 2) ? 'tower_B' : c.nivel >= 4 && i === 1 ? 'tavern' : c.nivel >= 6 && i === n - 2 ? 'church' : i % 2 ? 'home_B' : 'home_A'; M(P, mo, col, mo === 'tower_B' ? .24 : mo === 'tavern' || mo === 'church' ? .27 : .24, cx + Math.cos(a) * r, h, cz + Math.sin(a) * r, 1.5708 - a); }
-        if (c.muralla) for (let i = 0; i < 6; i++) { const a = i * 1.0472; M(P, i === 1 ? 'wall_straight_gate' : 'wall_straight', col, .52, cx + Math.cos(a) * .45, h, cz + Math.sin(a) * .45, Math.atan2(Math.cos(a), Math.sin(a)), .75); }
+        for (let i = 0; i < n; i++) { const a = a0 + i / n * 6.283, r = .33, mo = c.cap && i === Math.floor(n / 2) ? 'unit-tower' : c.nivel >= 4 && i === 1 ? 'unit-mill' : i % 2 ? 'unit-mansion' : 'unit-house'; M(P, mo, col, mo === 'unit-tower' ? .2 : mo === 'unit-mill' ? .26 : mo === 'unit-mansion' ? .27 : .22, cx + Math.cos(a) * r, h, cz + Math.sin(a) * r, 1.5708 - a); }
+        if (c.muralla) for (let i = 0; i < 6; i++) { const a = i * 1.0472, b = a + .5236; M(P, 'unit-wall-tower', col, .15, cx + Math.sin(a) * .53, h, cz + Math.cos(a) * .53, a); if (i !== 0) P.push(['caja', '#a0a8c9', [.46, .14, .05], [cx + Math.sin(b) * .46, h + .07, cz + Math.cos(b) * .46], b]); }
         continue;
       }
       for (let i = 0; i < casas; i++) { const a = i / casas * 6.283 + c.id, r = .34 + (i % 2) * .04; casa(P, cx + Math.cos(a) * r, h, cz + Math.sin(a) * r * .9 - .02, .17 + (i % 3) * .02, col, a); }
@@ -233,13 +235,14 @@ export function crearTablero(lienzo, R) {
 
   /* ---------- letreros ---------- */
   const texturas = new Map();
-  function letrero(txt, fondo, tinta = '#fff', alto = .2) {
-    const k = txt + fondo + tinta;
+  function letrero(txt, fondo, tinta = '#fff', alto = .2, chapa = '') {
+    const k = txt + fondo + tinta + chapa;
     if (!texturas.has(k)) {
       const c = document.createElement('canvas'), x = c.getContext('2d'), f = '600 44px system-ui, "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif';
-      x.font = f; const w = Math.ceil(x.measureText(txt).width) + 36; c.width = w; c.height = 64;
+      x.font = f; const d = chapa ? 46 : 0, w = Math.ceil(x.measureText(txt).width) + 36 + d; c.width = w; c.height = 64;
       x.font = f; x.fillStyle = fondo; x.beginPath(); x.roundRect(0, 0, w, 64, 26); x.fill();
-      x.fillStyle = tinta; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(txt, w / 2, 35);
+      if (chapa) { x.fillStyle = '#fffaf0'; x.beginPath(); x.arc(32, 32, 24, 0, 7); x.fill(); x.fillStyle = chapa; x.beginPath(); x.arc(32, 32, 19, 0, 7); x.fill(); }
+      x.fillStyle = tinta; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(txt, w / 2 + d / 2, 35);
       const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; texturas.set(k, { t, r: w / 64 });
     }
     const { t, r } = texturas.get(k), sp = new T.Sprite(new T.SpriteMaterial({ map: t, depthTest: false, transparent: true }));
@@ -250,7 +253,7 @@ export function crearTablero(lienzo, R) {
   function mini(u, tinta) {
     const g = new T.Group(), fig = new T.Group(); g.add(fig);
     const p = (geo, col, s, pos, rx = 0, ry = 0, rz = 0, en = fig) => { const m = new T.Mesh(GEO[geo], mat(col)); m.scale.set(...s); m.position.set(...pos); m.rotation.set(rx, ry, rz); m.castShadow = true; en.add(m); return m; };
-    p('cil', '#f4efe2', [.66, .03, .66], [0, .015, 0], 0, 0, 0, g); p('cil', tinta, [.6, .07, .6], [0, .05, 0], 0, 0, 0, g);
+    p('cil', '#1b130d', [.78, .02, .78], [0, .01, 0], 0, 0, 0, g); p('cil', '#fffaf0', [.71, .04, .71], [0, .02, 0], 0, 0, 0, g); p('cil', tinta, [.62, .08, .62], [0, .05, 0], 0, 0, 0, g);
     const persona = (x, y, z, k = 1, ropa = tinta) => { p('torso', ropa, [.2 * k, .26 * k, .2 * k], [x, y + .13 * k, z]); p('ico', PIEL, [.15 * k, .15 * k, .15 * k], [x, y + .33 * k, z]); };
     const caballo = pelo => { p('caja', pelo, [.16, .16, .4], [0, .3, 0]); for (const [a, b] of [[-.05, -.14], [.05, -.14], [-.05, .14], [.05, .14]]) p('caja', pelo, [.045, .2, .045], [a, .14, b]); p('caja', pelo, [.1, .2, .1], [0, .44, .2], -.5); p('caja', pelo, [.09, .09, .18], [0, .53, .29]); p('caja', OSCURO, [.03, .14, .03], [0, .3, -.22], .5); };
     const b = .08;
@@ -261,10 +264,12 @@ export function crearTablero(lienzo, R) {
         case 'jinete': caballo('#9c6b3c'); figura('jinete', .17, 0, b + .26, -.04); break;
         case 'caballero': caballo('#e9e2d4'); p('caja', tinta, [.18, .1, .3], [0, b + .25, -.02]); figura('caballero', .17, 0, b + .28, -.04); break;
         case 'colono': p('caja', MADERA, [.26, .07, .36], [-.08, b + .14, -.04]); for (const [a, c] of [[-.22, -.14], [.06, -.14], [-.22, .08], [.06, .08]]) p('cil', '#6e4526', [.15, .04, .15], [a, b + .08, c], 0, 0, Math.PI / 2); p('cil', '#f4efe2', [.26, .32, .26], [-.08, b + .24, -.05], Math.PI / 2); figura('colono', .16, .17, b, .14); break;
+        case 'catapulta': { const k = .56 / MOD['siege-catapult'].ancho, m = new T.Mesh(MOD['siege-catapult'].g, matDe(tinta)); m.scale.setScalar(k); m.position.set(0, b + .15 * k, .04); m.rotation.y = -Math.PI / 2; m.castShadow = true; fig.add(m); break; }
         default: hecho = figura(u.tipo);
       }
       if (hecho) { g.scale.setScalar(TAM); return g; }
     }
+    if (u.mar && atlas) { const k = .62 / MOD['unit-ship-large'].ancho, m = new T.Mesh(MOD['unit-ship-large'].g, matDe(tinta)); m.scale.setScalar(k); m.position.set(0, b, 0); m.rotation.y = -Math.PI / 2; m.castShadow = true; fig.add(m); p('caja', tinta, [.12, .07, .02], [.05, b + .56, 0]); g.scale.setScalar(TAM); return g; }
     if (u.mar) { p('caja', MADERA, [.26, .12, .52], [0, b + .06, 0]); p('cono4', MADERA, [.26, .16, .26], [0, b + .06, .32], Math.PI / 2, Math.PI / 4); p('cil', '#6e4526', [.03, .5, .03], [0, b + .34, 0]); p('caja', '#f4efe2', [.3, .26, .02], [0, b + .4, .02]); p('caja', tinta, [.12, .07, .02], [.06, b + .62, 0]); }
     else switch (u.tipo) {
       case 'lancero': persona(0, b, 0); p('cil', MADERA, [.025, .62, .025], [.14, b + .31, .04]); p('cono', METAL, [.06, .12, .06], [.14, b + .68, .04]); break;
@@ -308,7 +313,7 @@ export function crearTablero(lienzo, R) {
       const hecho = u.j === s.yo && miTurno && u.mov && u.atq, vet = u.vet ? '★' : '', txt = vet + u.vida, bajo = u.vida <= R.tope(u) / 2;
       if (m.vida !== txt + hecho) {
         if (m.sp) m.g.remove(m.sp);
-        m.sp = letrero(txt, bajo ? '#c4332b' : hecho ? 'rgba(90,84,78,.9)' : 'rgba(27,19,13,.92)', '#fff', .26); m.sp.position.set(.26, u.tipo === 'coloso' ? 1.05 : .9, 0); m.g.add(m.sp); m.vida = txt + hecho;
+        m.sp = letrero(txt, bajo ? '#c4332b' : hecho ? 'rgba(90,84,78,.9)' : 'rgba(27,19,13,.92)', '#fff', .27, tintaDe(s, u.j)); m.sp.position.set(.2, u.tipo === 'coloso' ? 1.08 : .94, 0); m.g.add(m.sp); m.vida = txt + hecho;
       }
     }
     for (const [id, m] of tropas) if (!vivas.has(id)) { tropas.delete(id); if (ultimo) anims.push({ o: m.g, t0: performance.now(), dur: 520, tipo: 'cae' }); else grupoU.remove(m.g); }
@@ -362,7 +367,7 @@ export function crearTablero(lienzo, R) {
   const pedir = () => { if (!pedido) { pedido = true; requestAnimationFrame(cuadro); } };
 
   /* ---------- la muestra de cada tribu para el selector ---------- */
-  const SENA = { brezo: [['tree_single_B', .34, .42, -.2], ['tree_single_B', .3, .62, .0], ['building_grain', .5, .34, .22]], cumbre: [['mountain_A', .7, .42, -.22], ['resource_stone', .3, .5, .26]], ribera: [['hex_water', .75, .52, .12, .02], ['barrel', .12, .2, .3], ['crate_A_big', .13, .34, .38]], fronda: [['tree_single_A', .36, .4, -.3], ['tree_single_A', .3, .62, -.12], ['tent', .34, .44, .16], ['target', .16, .68, .3]], estepa: [['building_grain', .62, .44, .0], ['hill_single_A', .4, .4, -.36]], yunque: [['tower_A', .36, .46, -.2], ['blacksmith', .46, .46, .22]], senda: [['tent', .4, .44, -.14], ['crate_A_big', .14, .62, .16], ['barrel', .12, .4, .26]], candil: [['church', .46, .44, -.16], ['well', .2, .5, .28]] };
+  const SENA = { brezo: [['tree_default', .34, .42, -.2], ['tree_default', .3, .64, .02], ['plant_bushDetailed', .3, .36, .28]], cumbre: [['stone_tallB', .5, .46, -.2], ['rock_smallA', .26, .56, .26]], ribera: [['canoe', .16, .5, .1, 0, 1], ['lily_large', .14, .3, .34]], fronda: [['tree_pineRoundC', .32, .4, -.3], ['tree_pineSmallA', .28, .62, -.12], ['tent_smallOpen', .3, .44, .18], ['log_stack', .2, .7, .3]], estepa: [['fence_simple', .5, .5, .1], ['plant_bushDetailed', .3, .44, -.3]], yunque: [['unit-wall-tower', .24, .46, -.2], ['stone_largeA', .34, .46, .24]], senda: [['tent_detailedOpen', .44, .44, -.14], ['campfire_stones', .2, .62, .2], ['sign', .14, .34, .3]], candil: [['statue_obelisk', .16, .44, -.2], ['statue_column', .13, .62, 0], ['pot_large', .2, .46, .28]] };
   const retratos = new Map(); let rend2 = null, esc2 = null, cam2 = null;
   async function retrato(destino, tribu) {
     if (!retratos.has(tribu)) {
@@ -374,9 +379,9 @@ export function crearTablero(lienzo, R) {
       }
       const g = new T.Group(), col = R.TRIBUS[tribu].color;
       const pone = (n, tinta, ancho, x, z, y = 0, ry = 0) => { const m = new T.Mesh(MOD[n].g, matDe(tinta)); m.scale.setScalar(ancho / MOD[n].ancho); m.position.set(x, y, z); m.rotation.y = ry; g.add(m); };
-      pone('hex_grass', null, 2.1, 0, 0);
-      pone('home_A', col, .3, -.5, -.28, 0, .3); pone('home_B', col, .32, -.22, -.5, 0, -.2); pone('tower_B', col, .3, -.62, .06); pone('flag_blue', col, .2, -.3, -.1, 0, 1);
-      for (const [n, a, x, z, y] of SENA[tribu]) pone(n, n === 'tower_A' || n === 'blacksmith' || n === 'church' || n === 'tent' ? col : null, a, x, z, y || 0);
+      pone('grass', null, 2.1, 0, 0, -.36);
+      pone('unit-house', col, .3, -.5, -.28, 0, .3); pone('unit-mansion', col, .36, -.2, -.52, 0, -.2); pone('unit-tower', col, .26, -.64, .08);
+      for (const [n, a, x, z, y, ry] of SENA[tribu]) pone(n, col, a, x, z, y || 0, ry || 0);
       const tipo = { estepa: 'jinete', yunque: 'escudero' }[tribu] || 'lancero';
       const m1 = mini({ tipo }, col); m1.position.set(-.06, 0, .3); m1.scale.setScalar(1.05); g.add(m1);
       if (tribu === 'senda') { const m2 = mini({ tipo }, col); m2.position.set(-.5, 0, .44); m2.scale.setScalar(1.05); g.add(m2); }

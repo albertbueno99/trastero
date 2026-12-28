@@ -12,3 +12,6 @@ versionar.py
 
 # El aviso para que el servidor suba los cambios
 despliegue/subir-ahora.txt
+
+# Paquetes de modelos sin convertir: solo se sube lo que usa el juego
+[Aa]ssets/
