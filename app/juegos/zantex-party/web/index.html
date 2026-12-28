@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Zantex Party</title>
+<link rel="icon" href="/iconos/192.png?v={{v}}">
+<link rel="stylesheet" href="/zantex-party/juego.css?v={{v}}">
+</head>
+<body>
+<header><a href="/">← {{sitio}}</a><b>Zantex Party</b><span id="quien"></span><button type="button" id="emotes" class="sec" aria-expanded="false" aria-label="Emotes" title="Emotes" hidden></button></header>
+<main>
+  <section id="escena"></section>
+  <section id="mando"></section>
+  <ul id="marcador" aria-label="Marcador"></ul>
+</main>
+<section id="panel" aria-label="Emotes" hidden></section>
+<p id="toast" role="status"></p>
+<script src="/comun.js?v={{v}}"></script>
+<!-- los emotes y sus sonidos son los de Kofufu -->
+<script src="/kofufu/sonido.js?v={{v}}"></script>
+<script src="/kofufu/emotes.js?v={{v}}"></script>
+<script src="/zantex-party/juego.js?v={{v}}"></script>
+</body>
+</html>

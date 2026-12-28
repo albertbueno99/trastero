@@ -28,9 +28,34 @@ button.sec { background: #28336f; color: var(--texto); } button.bien { backgroun
 #mando .pulsador.mio { background: var(--bien); color: #03291a; }
 
 #marcador { list-style: none; margin: auto 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
-#marcador li { display: flex; align-items: center; gap: 10px; padding: 8px 14px; border-radius: 10px; background: #131b54; border: 2px solid transparent; overflow-wrap: anywhere; }
+#marcador li { border-radius: 10px; background: #131b54; border: 2px solid transparent; }
+#marcador button { display: flex; align-items: center; gap: 10px; padding: 8px 14px; background: none; color: inherit; font-weight: 400; overflow-wrap: anywhere; opacity: 1; }
+#marcador small { color: var(--suave); }
 #marcador .turno { border-color: var(--oro); } #marcador .fallado, #marcador .fuera { opacity: .55; }
 #marcador b { font-size: 1.3em; font-variant-numeric: tabular-nums; } #marcador .neg { color: var(--mal); }
 .av { width: 36px; height: 36px; border-radius: 50%; }
 #toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); margin: 0; padding: 12px 18px; border-radius: 10px; background: #fff; color: #111; opacity: 0; pointer-events: none; transition: opacity .2s; }
 #toast.ver { opacity: 1; }
+
+/* panel de emotes */
+[hidden] { display: none !important; }
+.ic { width: 26px; height: 26px; display: block; }
+#emotes { width: 48px; padding: 0; display: grid; place-items: center; flex: none; }
+#panel { position: fixed; z-index: 45; right: 16px; bottom: 16px; width: min(400px, 100vw - 32px); max-height: calc(100dvh - 32px); overflow: auto; padding: 14px; display: grid; gap: 12px; background: #131b54; border: 2px solid var(--suave); border-radius: 14px; }
+#panel header { padding: 0; justify-content: space-between; } #panel h2 { margin: 0; font-size: 20px; overflow-wrap: anywhere; } #panel header button { padding: 0 11px; }
+.para { display: flex; gap: 6px; overflow-x: auto; } .para button { flex: 1 0 60px; max-width: 84px; padding: 6px 4px; display: grid; justify-items: center; gap: 4px; font-size: 13px; }
+.para button[aria-pressed="true"] { background: var(--oro); color: #241a00; } .para span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.emos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.emo { display: grid; justify-items: center; align-content: center; gap: 6px; min-height: 88px; padding: 8px 4px; background: #28336f; color: var(--texto); font-size: 14px; line-height: 1.15; }
+.emo svg { width: 42px; height: 42px; transition: transform .15s; } .emo:hover svg { transform: scale(1.14) rotate(-5deg); }
+@media (max-width: 700px) { #panel { left: 0; right: 0; bottom: 0; width: auto; border-radius: 14px 14px 0 0; padding-bottom: max(14px, env(safe-area-inset-bottom)); } }
+
+/* piezas que usa /kofufu/emotes.js para animar */
+.emo-capa { position: fixed; inset: 0; z-index: 40; pointer-events: none; overflow: hidden; contain: strict; }
+.emo-p { position: absolute; will-change: transform; } .emo-p > svg { width: 100%; height: 100%; display: block; } .emo-p > svg:not(.av) { overflow: visible; }
+.emo-peg > svg { filter: drop-shadow(1px 0 0 #fff) drop-shadow(-1px 0 0 #fff) drop-shadow(0 1px 0 #fff) drop-shadow(0 -1px 0 #fff); }
+.emo-cara > .av { width: 100%; height: 100%; border-radius: 50%; box-shadow: 0 0 0 5px #fff; transition: filter .15s; }
+.emo-x { position: absolute; inset: 0; } .emo-x path { fill: none; stroke: #fff; stroke-width: 5; stroke-linecap: round; filter: drop-shadow(0 0 1px #000) drop-shadow(0 0 1px #000); }
+.emo-ko > .av { filter: grayscale(1); } .emo-negro > .av { filter: brightness(.16); } .emo-rubor > .av { box-shadow: 0 0 0 5px #ff5470; }
+.emo-llama > svg { transform-origin: 50% 100%; } .emo-ido { visibility: hidden; }
+.emo-t { position: absolute; font: 900 clamp(24px, 3vw, 44px)/1 system-ui, sans-serif; text-transform: uppercase; margin: -.5em 0 0 -1.2em; white-space: nowrap; -webkit-text-stroke: .22em #190a3a; paint-order: stroke fill; opacity: 0; }

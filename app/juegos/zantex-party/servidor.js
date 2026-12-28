@@ -1,4 +1,4 @@
-/* Mini Jeopardy: una sola sala en memoria. Las reglas y la respuesta secreta viven aquí;
+/* Zantex Party, concurso de preguntas: una sola sala en memoria. Las reglas y la respuesta secreta viven aquí;
    la página solo pinta lo que le toca ver a cada uno. Si el servidor se reinicia, se empieza de cero. */
 const VALORES = [100, 200, 300];
 const TABLERO = [
@@ -19,6 +19,9 @@ const TABLERO = [
     ['Cantante de «Malamente» y «Despechá».', 'Rosalía'],
     ['Compositor de «Las cuatro estaciones».', 'Antonio Vivaldi']]]
 ];
+// los mismos emotes que Kofufu: los dibuja /kofufu/emotes.js
+const EMOTES = { propios: ['corazones', 'tiro', 'llorar', 'risa', 'fuego', 'fiesta'], contra: ['disparo', 'tomate', 'bofetada', 'bomba', 'beso', 'corona'] };
+const ESPERA_EMOTE = 1500;
 const PISTAS = TABLERO.flatMap(([categoria, ps]) => ps.map(([texto, respuesta], i) => ({ categoria, texto, respuesta, valor: VALORES[i] })));
 
 export default function ({ ruta, emitir, conectados, usuario, Fallo }) {
@@ -78,5 +81,17 @@ export default function ({ ruta, emitir, conectados, usuario, Fallo }) {
   });
   ruta('POST', '/resolver', 1, ({ yo }) => { manda(yo); enFase('leyendo', 'abierta'); s.fase = 'resuelta'; return cambio(); });
   ruta('POST', '/volver', 1, ({ yo }) => { manda(yo); enFase('resuelta'); s.hechas.add(s.pista); s.pista = s.acierto = null; s.fallado.clear(); s.fase = 'tablero'; return cambio(); });
+  // emotes: no se guardan, solo se reparten a quien tenga el juego abierto
+  const ultimo = new Map(), participa = id => id === s.presentador || s.puntos.has(id);
+  ruta('POST', '/emote', 1, ({ yo, d }) => {
+    const propio = EMOTES.propios.includes(d.tipo), a = propio ? null : d.a;
+    if (!propio && !EMOTES.contra.includes(d.tipo)) throw new Fallo(400, 'Ese emote no existe.');
+    if (!participa(yo.id)) throw new Fallo(403, 'Únete primero a la partida.');
+    if (!propio && (a === yo.id || !participa(a))) throw new Fallo(400, 'Elige a otra persona de la partida.');
+    if (Date.now() - (ultimo.get(yo.id) || 0) < ESPERA_EMOTE) throw new Fallo(429, 'Espera un momento antes de mandar otro.');
+    ultimo.set(yo.id, Date.now());
+    emitir({ emote: { tipo: d.tipo, de: yo.id, a } });
+    return { ok: true };
+  });
   ruta('POST', '/reiniciar', 1, ({ yo }) => { manda(yo); s = nueva(); return cambio(); });
 }

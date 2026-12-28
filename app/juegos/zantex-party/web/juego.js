@@ -1,7 +1,7 @@
 /* La página: pide el estado cada vez que el servidor avisa de un cambio y lo pinta.
    Con #pantalla se ve como en la tele: sin mandos y sin chivar la respuesta. */
 'use strict';
-const JUEGO = 'jeopardy';
+const JUEGO = 'zantex-party';
 let yo = null, e = null;
 const boton = (accion, texto, clase = '', datos = '') => `<button type="button" class="${clase}" data-a="${accion}" ${datos}>${texto}</button>`;
 const nombre = id => h(e.jugadores.find(j => j.usuario.id === id)?.usuario.nombre || 'Alguien');
@@ -37,16 +37,45 @@ function mando(presento, juego) {
   return `<button type="button" class="pulsador${mio ? ' mio' : ''}" data-a="pulsar"${puede ? '' : ' disabled'}>${texto}</button>${relevo}`;
 }
 
+/* ---------- emotes: las animaciones son de Kofufu; aquí van el panel y el envío ---------- */
+let para = null, hasta = 0, hayTele = false; // para: a quién apunta el panel (null = cerrado)
+const enTele = () => location.hash === '#pantalla';
+const gente = () => [...(e.presentador ? [e.presentador] : []), ...e.jugadores.map(j => j.usuario)];
+const participo = () => !enTele() && gente().some(u => u.id === yo.id);
+// suena la pantalla de la tele y, si no la ha abierto, el ordenador de quien presenta; los móviles no
+const suena = () => enTele() || (e.presentador?.id === yo.id && !hayTele && innerWidth > 700);
+
+function pintarPanel() {
+  if (para !== null && (!participo() || !gente().some(u => u.id === para))) para = null;
+  $('#emotes').hidden = !participo(); $('#emotes').setAttribute('aria-expanded', para !== null);
+  $('#panel').hidden = para === null;
+  if (para === null) return;
+  const mio = para === yo.id, todos = gente().sort((a, b) => (b.id === yo.id) - (a.id === yo.id));
+  pon($('#panel'), `<header><h2>${mio ? 'Tú solo' : 'Contra ' + h(todos.find(u => u.id === para).nombre)}</h2><button type="button" class="sec" data-panel="" aria-label="Cerrar emotes">${I.x}</button></header>
+    <div class="para" role="group" aria-label="A quién">${todos.map(u => `<button type="button" class="sec" data-panel="${u.id}" aria-pressed="${u.id === para}">${avatar(u)}<span>${u.id === yo.id ? 'Yo' : h(u.nombre)}</span></button>`).join('')}</div>
+    <div class="emos">${Emotes.botones(mio ? Emotes.PROPIOS : Emotes.CONTRA)}</div>`);
+}
+function abrirPanel(id) { para = id; pintarPanel(); }
+async function mandarEmote(tipo) {
+  if (Date.now() < hasta) return aviso('Espera un momento antes de mandar otro.');
+  hasta = Date.now() + 1600;
+  const a = para === yo.id ? null : para;
+  abrirPanel(null); // se cierra para que se vea la animación
+  try { await enviar(`/${JUEGO}/emote`, { tipo, a }); } catch (x) { aviso(x.message, true); }
+}
+
 function pintar() {
   if (!e) return;
-  const tele = location.hash === '#pantalla', presento = !tele && e.presentador?.id === yo.id;
+  const tele = enTele(), presento = !tele && e.presentador?.id === yo.id;
   pon($('#escena'), escena(presento));
   pon($('#mando'), tele ? '' : mando(presento, e.jugadores.find(j => j.usuario.id === yo.id)));
-  pon($('#marcador'), [...e.jugadores].sort((a, b) => b.puntos - a.puntos).map(j => `<li class="${j.usuario.id === e.turno ? 'turno' : ''} ${j.fallado ? 'fallado' : ''} ${j.conectado ? '' : 'fuera'}">${avatar(j.usuario)}<span>${h(j.usuario.nombre)}</span><b class="${j.puntos < 0 ? 'neg' : ''}">${j.puntos}</b></li>`).join(''));
+  const ficha = (u, clase, dato) => `<li class="${clase}"><button type="button" data-j="${u.id}" data-panel="${u.id}"${participo() ? '' : ' disabled'} title="Emotes">${avatar(u)}<span>${h(u.nombre)}</span>${dato}</button></li>`;
+  pon($('#marcador'), (e.presentador ? ficha(e.presentador, e.presente ? 'pres' : 'pres fuera', '<small>presenta</small>') : '') + [...e.jugadores].sort((a, b) => b.puntos - a.puntos).map(j => ficha(j.usuario, `${j.usuario.id === e.turno ? 'turno' : ''} ${j.fallado ? 'fallado' : ''} ${j.conectado ? '' : 'fuera'}`, `<b class="${j.puntos < 0 ? 'neg' : ''}">${j.puntos}</b>`)).join(''));
+  pintarPanel();
 }
 
 async function refrescar() {
-  try { const n = await leer(`/${JUEGO}/estado`); if (!e || n.version >= e.version) { e = n; pintar(); } } catch (x) { aviso(x.message, true); }
+  try { const n = await leer(`/${JUEGO}/estado`); if (!e || n.version >= e.version) { /* que el panel no tape el pulsador */ if (n.fase === 'abierta' && e?.fase !== 'abierta') para = null; e = n; pintar(); } } catch (x) { aviso(x.message, true); }
 }
 
 async function hacer(b) {
@@ -59,13 +88,28 @@ async function hacer(b) {
 (async () => {
   try { yo = (await leer('/yo')).yo; } catch (x) { return aviso(x.message, true); }
   if (!yo) return location.replace('/entrar?a=' + encodeURIComponent(location.pathname));
-  $('#quien').textContent = yo.nombre;
+  $('#quien').textContent = yo.nombre; $('#emotes').innerHTML = I.emote;
+  document.addEventListener('click', ev => {
+    if (!e) return;
+    const b = ev.target.closest('button, a');
+    if (b?.hash === '#pantalla') hayTele = true;
+    if (b?.id === 'emotes') return abrirPanel(para === null ? yo.id : null);
+    if (b?.dataset.emote) return mandarEmote(b.dataset.emote);
+    if (b && 'panel' in b.dataset) return abrirPanel(+b.dataset.panel || null);
+    if (para !== null && !$('#panel').contains(ev.target)) abrirPanel(null);
+  });
   document.addEventListener('click', ev => { const b = ev.target.closest('[data-a]'); if (b && !b.classList.contains('pulsador')) hacer(b); });
   // el pulsador salta al tocar, sin esperar a levantar el dedo; en el ordenador vale también el espacio
   document.addEventListener('pointerdown', ev => { const b = ev.target.closest('.pulsador:enabled'); if (b) hacer(b); });
-  document.addEventListener('keydown', ev => { const b = $('.pulsador:enabled'); if (b && !ev.repeat && (ev.code === 'Space' || (ev.key === 'Enter' && ev.target === b))) { ev.preventDefault(); hacer(b); } });
+  document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && para !== null) return abrirPanel(null); if (ev.target.closest?.('#panel')) return; const b = $('.pulsador:enabled'); if (b && !ev.repeat && (ev.code === 'Space' || (ev.key === 'Enter' && ev.target === b))) { ev.preventDefault(); hacer(b); } });
   addEventListener('hashchange', pintar);
   const canal = new EventSource(`/api/${JUEGO}/eventos`);
-  canal.onopen = canal.onmessage = refrescar;
+  canal.onopen = refrescar;
+  canal.onmessage = m => {
+    const d = JSON.parse(m.data); if (!d.emote) return refrescar();
+    if (!e) return;
+    Emotes.lanzar(d.emote, gente(), { suena: suena(), raiz: $('#marcador') });
+    if (d.emote.a === yo.id && !enTele() && navigator.vibrate) navigator.vibrate(60);
+  };
   setInterval(refrescar, 10000); // para enterarse de quién se ha desconectado
 })();
