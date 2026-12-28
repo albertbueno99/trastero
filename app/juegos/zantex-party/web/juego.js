@@ -6,7 +6,7 @@ let yo = null, e = null;
 const Dib = {
   menos: svg('<path d="M5 12h14"/>'), mas: svg('<path d="M12 5v14M5 12h14"/>'), atras: svg('<path d="M14.500 6l-6 6 6 6"/>'), sigue: svg('<path d="M9.500 6l6 6-6 6"/>'),
   puntos: svg('<g fill="currentColor" stroke="none"><circle cx="5.500" cy="12" r="1.800"/><circle cx="12" cy="12" r="1.800"/><circle cx="18.500" cy="12" r="1.800"/></g>'),
-  lapiz: svg('<path d="M4 20l1-4.500L16.500 4l3.500 3.500L8.500 19z"/>'), tele: svg('<rect x="3" y="5" width="18" height="12" rx="1.500"/><path d="M8.500 20.500h7"/>'), nueva: svg('<path d="M19.500 12a7.500 7.500 0 1 1-2.300-5.400M19.500 3.500v4h-4"/>'),
+  video: svg('<rect x="3" y="5.500" width="18" height="13" rx="2.500"/><path d="M10.500 9.500l4 2.500-4 2.500z" fill="currentColor"/>'), lapiz: svg('<path d="M4 20l1-4.500L16.500 4l3.500 3.500L8.500 19z"/>'), tele: svg('<rect x="3" y="5" width="18" height="12" rx="1.500"/><path d="M8.500 20.500h7"/>'), nueva: svg('<path d="M19.500 12a7.500 7.500 0 1 1-2.300-5.400M19.500 3.500v4h-4"/>'),
   salir: svg('<path d="M14 4H5.500v16H14M10.500 12h10M17 8.500l3.500 3.500-3.500 3.500"/>'), sol: svg('<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.600 5.600L7 7M17 17l1.400 1.400M18.400 5.600L17 7M7 17l-1.400 1.400"/>'), luna: svg('<path d="M20 14.500A8.500 8.500 0 0 1 9.500 4 8.500 8.500 0 1 0 20 14.500z"/>')
 };
 const boton = (accion, texto, clase = '', datos = '') => `<button type="button" class="${clase}" data-a="${accion}" ${datos}>${texto}</button>`;
@@ -58,6 +58,30 @@ function eleccion(presento) {
   return `<div class="elige"><h1>¿Qué concurso jugamos?</h1><div class="fichas">${(concursos || []).map(c => `<button type="button" class="ficha" data-a="preparar" data-id="${c.id}"${c.llenas ? '' : ' disabled'}><b>${h(c.nombre)}</b><small>${c.llenas ? `${c.pruebas > 1 ? c.pruebas + ' pruebas · ' : ''}${cuantas(c.llenas, 'pista', 'pistas')}` : 'Aún sin pistas'}${c.mio ? '' : c.autor ? ' · de ' + h(c.autor) : ''}</small>${Dib.sigue}</button>`).join('')}</div></div>`;
 }
 
+/* ---------- vídeos: los pone el host y se ven donde suenan; quien juega desde lejos puede verlos también en su pantalla ---------- */
+let aqui = false, cine = null, puesto; // cine: lo que se está viendo { clave, video }; puesto: la última vez que el host le dio a reproducir
+const veVideo = () => !!e && !enEditor() && (enTele() || (e.presentador?.id === yo.id ? !hayTele : aqui));
+const claveDe = v => v?.id ? [v.id, v.de, v.a].join() : null;
+function hueco(presento) {
+  const v = e.pista.video, juega = !presento && !enTele();
+  return `<div class="hueco${juega && !aqui ? ' corto' : ''}"><p>${Dib.video}Vídeo, ${aTiempo(v.largo)}</p>${juega ? `<button type="button" class="sec" id="aqui">${aqui ? 'No verlo aquí' : 'Verlo aquí'}</button>` : ''}</div>`;
+}
+function quitarCine() { cine?.video?.quitar(); cine = null; $('#cine').hidden = true; $('#cine').replaceChildren(); }
+/** El reproductor va encima del hueco y fuera de él: así no se corta cuando la pista se vuelve a pintar. */
+function colocarCine() {
+  const s = $('.hueco'), c = $('#cine'); if (!cine || !s) return;
+  const r = s.getBoundingClientRect(), m = $('main').getBoundingClientRect(); Object.assign(c.style, { left: r.left - m.left + 'px', top: r.top - m.top + 'px', width: r.width + 'px', height: r.height + 'px' });
+}
+async function llevarCine(ya) {
+  const v = e.pista?.video, clave = claveDe(v), mando = enTele() || e.presentador?.id === yo.id, nuevo = !!v?.n && puesto !== undefined && v.n !== puesto; puesto = v?.n || 0;
+  // a quien juega no se le corta porque a los demás ya se les haya acabado, pero sí si alguien pulsa
+  if (cine && (!veVideo() || !$('.hueco') || clave !== cine.clave || (mando ? !v.n : e.fase === 'turno'))) quitarCine();
+  if (!(nuevo || ya && e.fase !== 'turno') || !clave || !veVideo() || !$('.hueco')) return colocarCine();
+  quitarCine(); const este = cine = { clave, video: null }, caja = document.createElement('div'); $('#cine').append(caja); $('#cine').hidden = false; colocarCine();
+  const acaba = () => { if (cine !== este) return; quitarCine(); if (mando && e.pista?.video?.n) enviar(`/${JUEGO}/video`, { va: false }).then(refrescar, () => {}); };
+  try { const r = await ponerVideo(caja, v, { solo: true, alAcabar: acaba, alFallar(texto) { avisar(texto, true); acaba(); } }); if (cine === este) este.video = r; else r?.quitar(); } catch (x) { avisar(x.message, true); acaba(); }
+}
+
 function escena(presento) {
   if (e.fase === 'eleccion') return eleccion(presento);
   if (e.fase === 'fin') return e.jugadores.length ? final() : '<div class="espera"><p>Fin</p></div>';
@@ -74,7 +98,7 @@ function escena(presento) {
   const aciertan = e.final ? e.final.destapes.filter(d => d.bien && jugador(d.id)).map(d => jugador(d.id).usuario.nombre) : [];
   const estado = aciertan.length ? `${aciertan.length > 1 ? 'Aciertan' : 'Acierta'} ${h(lista(aciertan))}` : { respuestas: 'Respuestas abiertas', leyendo: 'Pulsadores cerrados', abierta: 'Pulsadores abiertos', turno: `${conCara(e.turno)} Responde ${nombre(e.turno)}`, resuelta: e.acierto ? `${conCara(e.acierto)} Acierta ${nombre(e.acierto)}` : e.prueba.modo === 'libre' ? '' : 'Nadie ha acertado' }[e.fase];
   const respuesta = e.fase === 'resuelta' && e.pista.respuesta ? `<p class="res">${h(e.pista.respuesta)}</p>` : '';
-  return `<div class="pista ${e.fase === 'respuestas' ? 'abierta' : e.fase}${e.pista.imagen ? ' con-foto' : ''}"><div class="dentro"><p class="de">${h([e.pista.categoria, e.pista.valor].filter(x => x || x === 0).join(' · '))}</p>${e.pista.imagen ? imagen(e.pista.imagen) : ''}${e.pista.texto ? `<p class="txt">${h(e.pista.texto)}</p>` : ''}${respuesta}</div>${estado ? `<p class="estado">${estado}</p>` : ''}</div>`;
+  return `<div class="pista ${e.fase === 'respuestas' ? 'abierta' : e.fase}${e.pista.imagen || e.pista.video ? ' con-foto' : ''}"><div class="dentro"><p class="de">${h([e.pista.categoria, e.pista.valor].filter(x => x || x === 0).join(' · '))}</p>${e.pista.imagen ? imagen(e.pista.imagen) : e.pista.video ? hueco(presento) : ''}${e.pista.texto ? `<p class="txt">${h(e.pista.texto)}</p>` : ''}${respuesta}</div>${estado ? `<p class="estado">${estado}</p>` : ''}</div>`;
 }
 
 /** La barra de abajo: a un lado la respuesta, si toca, y al otro las acciones. Lo que se usa poco está en las opciones. */
@@ -86,18 +110,19 @@ function mando(presento, juego) {
     const sigue = e.prueba?.aparte ? boton('volver', 'Volver al concurso') : boton('siguiente', e.prueba?.sigue ? 'Siguiente' : 'Terminar');
     const reserva = e.reserva.length && !e.prueba?.aparte ? '<button type="button" class="sec" id="reserva">En reserva</button>' : '';
     const l = e.lamina, pasa = l ? `<div class="cuenta">${boton('lamina', Dib.atras, 'sec', `data-n="${l.n - 1}" aria-label="Diapositiva anterior"${l.n ? '' : ' disabled'}`)}<b>${l.n + 1} / ${l.de}</b>${boton('lamina', Dib.sigue, 'sec', `data-n="${l.n + 1}" aria-label="Diapositiva siguiente"${l.n < l.de - 1 ? '' : ' disabled'}`)}</div>` : '';
+    const v = e.pista?.video, video = v ? boton('video', v.n ? 'Parar vídeo' : 'Reproducir vídeo', 'sec', `data-va="${v.n ? 0 : 1}"`) : '';
     return {
       eleccion: () => barra('', '<a class="btn sec" href="#concursos">Crear o editar concursos</a>', '<a class="btn sec" href="#pantalla" target="_blank" rel="noopener">Abrir pantalla para la tele</a>'),
       tablero: () => barra('', reserva, puntos, e.terminado ? sigue : ''),
       apuestas: () => barra('', puntos, boton('cerrar', 'Enseñar pista')),
-      respuestas: () => barra(chuleta, pasa, puntos, boton('cerrar', 'Cerrar respuestas')),
+      respuestas: () => barra(chuleta, pasa, video, puntos, boton('cerrar', 'Cerrar respuestas')),
       revelar: () => 'bien' in e.final.destapes.at(-1) ? barra(chuleta, puntos, boton('destapar', e.final.quedan ? 'Siguiente' : 'Ver respuesta')) : barra(chuleta, boton('veredicto', 'Fallo', 'mal', 'data-bien="0"'), boton('veredicto', 'Acierto', 'bien', 'data-bien="1"')),
-      libre: () => barra(e.pista?.respuesta ? chuleta : '', pasa, puntos, e.pista?.respuesta ? boton('resolver', 'Enseñar respuesta', 'sec') : '', sigue),
+      libre: () => barra(e.pista?.respuesta ? chuleta : '', pasa, video, puntos, e.pista?.respuesta ? boton('resolver', 'Enseñar respuesta', 'sec') : '', sigue),
       fin: () => barra('', reserva, puntos, boton('reiniciar', 'Partida nueva')),
-      leyendo: () => barra(chuleta, pasa, puntos, boton('resolver', 'Enseñar respuesta', 'sec'), boton('abrir', 'Abrir pulsadores')),
-      abierta: () => barra(chuleta, pasa, puntos, boton('resolver', 'Nadie la sabe', 'sec')),
+      leyendo: () => barra(chuleta, pasa, video, puntos, boton('resolver', 'Enseñar respuesta', 'sec'), boton('abrir', 'Abrir pulsadores')),
+      abierta: () => barra(chuleta, pasa, video, puntos, boton('resolver', 'Nadie la sabe', 'sec')),
       turno: () => barra(chuleta, pasa, boton('juzgar', 'Fallo', 'mal', 'data-bien="0"'), boton('juzgar', 'Acierto', 'bien', 'data-bien="1"')),
-      resuelta: () => barra('', pasa, reserva, puntos, e.prueba.tipo === 'tablero' ? boton('volver', 'Volver al tablero') : sigue)
+      resuelta: () => barra('', pasa, video, reserva, puntos, e.prueba.tipo === 'tablero' ? boton('volver', 'Volver al tablero') : sigue)
     }[e.fase]();
   }
   const relevo = e.presentador && e.presente ? '' : boton('presentar', 'Ser host', 'sec');
@@ -210,12 +235,12 @@ function pintar() {
   $('#editor').hidden = !edita;
   document.body.classList.toggle('tele', enTele());
   if (!e) return;
-  if (edita) { pintarOpciones(); pon($('#mando'), ''); pintarPanel(); pintarPuntos(); return; } // sin pulsador escondido mientras se escribe
+  if (edita) { quitarCine(); pintarOpciones(); pon($('#mando'), ''); pintarPanel(); pintarPuntos(); return; } // sin pulsador escondido mientras se escribe
   if (e.fase === 'eleccion' && e.presentador?.id === yo.id && !enTele() && !concursos) traerConcursos();
   const tele = enTele(), presento = !tele && e.presentador?.id === yo.id;
   pon($('#escena'), escena(presento));
   const nuevo = pon($('#mando'), tele ? (document.fullscreenElement || !document.documentElement.requestFullscreen ? '' : '<div class="acciones"><button type="button" class="sec" id="completa">Pantalla completa</button></div>') : mando(presento, jugador(yo.id)));
-  rellenar(nuevo);
+  rellenar(nuevo); llevarCine();
   $('#mando').classList.toggle('entrada', !tele && !participo());
   const ultimo = e.fase === 'revelar' && e.final.destapes.at(-1), destapa = ultimo && !('bien' in ultimo) ? ultimo.id : null;
   const ficha = (u, clase, dato) => `<li class="${clase}"><button type="button" data-j="${u.id}" data-panel="${u.id}"${participo() ? '' : ' disabled'} title="Emotes">${avatar(u)}${clase.startsWith('pres') ? `<div><span>${h(u.nombre)}</span>${dato}</div>` : `<span>${h(u.nombre)}</span>${dato}`}</button></li>`;
@@ -245,7 +270,7 @@ async function refrescar() {
 }
 
 async function hacer(b) {
-  const a = b.dataset.a, datos = a === 'preparar' ? { concurso: +b.dataset.id } : ['elegir', 'aparte', 'lamina'].includes(a) ? { n: +b.dataset.n } : a === 'juzgar' || a === 'veredicto' ? { bien: b.dataset.bien === '1' } : {};
+  const a = b.dataset.a, datos = a === 'preparar' ? { concurso: +b.dataset.id } : ['elegir', 'aparte', 'lamina'].includes(a) ? { n: +b.dataset.n } : a === 'video' ? { va: b.dataset.va === '1' } : a === 'juzgar' || a === 'veredicto' ? { bien: b.dataset.bien === '1' } : {};
   if (b._ocupado) return; // un doble toque no cuenta dos veces
   if (a === 'siguiente' && e.fase === 'tablero' && !e.terminado && !await confirmar('Saltar a la siguiente prueba', 'Quedan casillas sin jugar.', 'Saltar')) return;
   const faltan = a === 'cerrar' ? e.jugadores.filter(j => j.conectado && !j.listo).map(j => j.usuario.nombre) : [];
@@ -283,6 +308,7 @@ function pasarLamina(ev) {
     if (b?.dataset.cuanto) { $('#mia').value = b.dataset.cuanto; return; }
     if (b?.id === 'puntos') return abrirPuntos();
     if (b?.id === 'reserva') return abrirReserva();
+    if (b?.id === 'aqui') { aqui = !aqui; pintar(); if (aqui) llevarCine(true); return; }
     if (b?.id === 'emotes') return abrirPanel(para === null ? yo.id : null);
     if (b?.dataset.emote) return mandarEmote(b.dataset.emote);
     if (b && 'panel' in b.dataset) return abrirPanel(+b.dataset.panel || null);
@@ -294,6 +320,13 @@ function pasarLamina(ev) {
   document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && !$('#opciones').hidden) { abrirOpciones(false); return $('#mas').focus(); } if (ev.key === 'Escape' && para !== null) return abrirPanel(null); if (enEditor() || ev.target.closest?.('#panel, .cab, dialog')) return; if (pasarLamina(ev)) return ev.preventDefault(); const b = $('.pulsador:enabled'); if (b && !ev.repeat && (ev.code === 'Space' || (ev.key === 'Enter' && ev.target === b))) { ev.preventDefault(); hacer(b); } });
   const cambiaVista = () => { concursos = null; para = null; pintar(); if (enEditor()) verEditor(); scrollTo(0, 0); };
   addEventListener('hashchange', cambiaVista); if (enEditor()) cambiaVista();
+  // las pestañas de este navegador se cuentan si hay una con la pantalla de la tele, para que no suene todo dos veces
+  if (window.BroadcastChannel) {
+    const teles = new BroadcastChannel(JUEGO), di = () => { if (enTele()) teles.postMessage('hay'); };
+    teles.onmessage = m => { if (m.data === '?') di(); else if (!enTele()) { hayTele = m.data === 'hay'; if (m.data === 'no hay') teles.postMessage('?'); } };
+    addEventListener('pagehide', () => { if (enTele()) teles.postMessage('no hay'); }); addEventListener('hashchange', di); di(); teles.postMessage('?');
+  }
+  new ResizeObserver(colocarCine).observe($('#escena')); addEventListener('resize', colocarCine);
   const canal = new EventSource(`/api/${JUEGO}/eventos`);
   canal.onopen = refrescar;
   canal.onmessage = m => {

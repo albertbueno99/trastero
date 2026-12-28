@@ -2,6 +2,7 @@
    Un concurso es una lista de pruebas: tableros, preguntas sueltas y finales. En las que no son tableros se elige
    qué se enseña (una pista o una presentación de diapositivas) y cómo se responde (MODOS). Las que están en reserva
    no salen en el orden: las lanza el host cuando quiere.
+   Una pista o una diapositiva puede llevar una imagen o un fragmento de un vídeo de YouTube: { id, de, a }, en segundos.
    Se guarda por piezas (una casilla, una categoría...) porque el sitio no deja mandar más de 20 KB de una vez;
    por lo mismo, las imágenes llegan en trozos de texto en base64. */
 const MAX = { lado: 8, texto: 400, respuesta: 150, categoria: 40, nombre: 60, valor: 100000, concursos: 50, pruebas: 12, laminas: 20, trozo: 19000, imagen: 2.8e6, porPersona: 60e6 };
@@ -10,11 +11,11 @@ const HORA = 36e5;
 export const TITULO = { tablero: 'Tablero', pregunta: 'Pregunta extra', final: 'Final' };
 const MODOS = ['pulsador', 'escrito', 'apuesta', 'libre'];
 
-const casilla = (valor, texto = '', respuesta = '') => ({ valor, texto, respuesta, imagen: null });
-const lamina = texto => ({ texto, imagen: null });
+const casilla = (valor, texto = '', respuesta = '') => ({ valor, texto, respuesta, imagen: null, video: null });
+const lamina = texto => ({ texto, imagen: null, video: null });
 /** Pone lo que falta en las pruebas guardadas antes de que hubiera modos y presentaciones.
     directo: los pulsadores se abren solos al salir la pista; en un tablero vale para todas sus casillas. */
-export function completar(p) { p.directo = !!p.directo; return p.tipo === 'tablero' ? p : Object.assign(p, { modo: p.modo || (p.tipo === 'final' ? 'apuesta' : 'pulsador'), presenta: !!p.presenta, laminas: p.laminas || [], reserva: !!p.reserva }); }
+export function completar(p) { p.directo = !!p.directo; for (const x of pistas(p).flatMap(x => [x, ...(x.laminas || [])])) x.video ??= null; return p.tipo === 'tablero' ? p : Object.assign(p, { modo: p.modo || (p.tipo === 'final' ? 'apuesta' : 'pulsador'), presenta: !!p.presenta, laminas: p.laminas || [], reserva: !!p.reserva }); }
 const deEjemplo = (nombre, ...ps) => ({ nombre, casillas: ps.map(([t, r], i) => casilla((i + 1) * 100, t, r)) });
 const EJEMPLO = { id: 0, autor: null, nombre: 'Concurso de ejemplo', compartido: 1, datos: { restar: true, pruebas: [{ tipo: 'tablero', nombre: '', categorias: [
   deEjemplo('Cine', ['Película de Pixar en la que los juguetes cobran vida cuando nadie los mira.', 'Toy Story'], ['Dirigió «Volver», «Todo sobre mi madre» y «Dolor y gloria».', 'Pedro Almodóvar'], ['Película surcoreana que en 2020 ganó el Óscar a la mejor película.', 'Parásitos']),
@@ -28,9 +29,9 @@ const EJEMPLO = { id: 0, autor: null, nombre: 'Concurso de ejemplo', compartido:
 /** Una prueba vacía. El segundo tablero vale el doble que el primero, y así. */
 const prueba = (tipo, vez) => completar({ tipo, nombre: '', ...(tipo === 'tablero' ? { categorias: Array.from({ length: 5 }, () => ({ nombre: '', casillas: [1, 2, 3, 4, 5].map(n => casilla(n * 100 * vez)) })) } : casilla(500)) });
 
-export const llena = c => c.presenta ? c.laminas.some(llena) : !!(c.texto || c.imagen);
+export const llena = c => c.presenta ? c.laminas.some(llena) : !!(c.texto || c.imagen || c.video);
 // las preguntas sueltas y las finales guardan sus datos igual que una casilla; con apuesta, el valor es lo que puede apostar quien no tenga tanto
-const pistas = p => p.tipo === 'tablero' ? p.categorias.flatMap(c => c.casillas) : [p];
+function pistas(p) { return p.tipo === 'tablero' ? p.categorias.flatMap(c => c.casillas) : [p]; }
 const todas = datos => datos.pruebas.flatMap(pistas);
 const conImagen = pruebas => pruebas.flatMap(pistas).flatMap(x => [x, ...(x.laminas || [])]).filter(x => x.imagen);
 export const imagenesDe = pruebas => conImagen(pruebas).map(x => x.imagen);
@@ -98,7 +99,15 @@ export function abrirConcursos({ ruta, bd, usuario, Fallo, enUso, seVe }) {
     const i = Number.isInteger(imagen) && bd.uno('SELECT * FROM imagenes WHERE id = ? AND concurso = ?', imagen, c.id); if (!i || !entera(i)) throw new Fallo(400, 'La imagen no ha llegado entera. Súbela otra vez.');
     return imagen;
   };
-  const pista = (c, d) => ({ valor: entero(d.valor, 0, MAX.valor, 'El valor'), texto: texto(d.texto, MAX.texto), respuesta: texto(d.respuesta, MAX.respuesta), imagen: imagenDe(c, d) });
+  const videoDe = d => {
+    const v = d.video ?? null; if (v === null) return null;
+    if (typeof v.id !== 'string' || !/^[\w-]{11}$/.test(v.id)) throw new Fallo(400, 'Eso no parece un vídeo de YouTube.');
+    const de = entero(v.de, 0, 86399, 'El inicio del vídeo'), a = entero(v.a, 1, 86400, 'El final del vídeo'); if (a <= de) throw new Fallo(400, 'El vídeo tiene que acabar después de empezar.');
+    return { id: v.id, de, a };
+  };
+  /** Lo que se ve: con vídeo no hay imagen. */
+  const vista = (c, d) => { const video = videoDe(d); return { texto: texto(d.texto, MAX.texto), imagen: video ? null : imagenDe(c, d), video }; };
+  const pista = (c, d) => ({ valor: entero(d.valor, 0, MAX.valor, 'El valor'), respuesta: texto(d.respuesta, MAX.respuesta), ...vista(c, d) });
   edita('/ajustes', (c, d) => {
     if ('nombre' in d) { const n = texto(d.nombre, MAX.nombre); if (!n) throw new Fallo(400, 'El concurso necesita un nombre.'); c.nombre = n; }
     if ('compartido' in d) c.compartido = !!d.compartido;
@@ -120,10 +129,10 @@ export function abrirConcursos({ ruta, bd, usuario, Fallo, enUso, seVe }) {
     if ('presenta' in d) p.presenta = !!d.presenta;
     if ('reserva' in d) { if (p.tipo === 'final') throw new Fallo(400, 'La final no puede estar en reserva.'); p.reserva = !!d.reserva; }
   });
-  /* las diapositivas de una presentación: imagen, texto o las dos cosas */
+  /* las diapositivas de una presentación: texto, imagen o vídeo */
   const laminas = (camino, f) => edita('/lamina' + camino, (c, d) => f(laPrueba(c, d, 'pregunta', 'final').laminas, d, c));
   const cual = (ls, i) => entero(i, 0, ls.length - 1, 'La diapositiva');
-  const deLamina = (c, d) => { const l = { texto: texto(d.texto, MAX.texto), imagen: imagenDe(c, d) }; if (!llena(l)) throw new Fallo(400, 'La diapositiva necesita una imagen o un texto.'); return l; };
+  const deLamina = (c, d) => { const l = vista(c, d); if (!llena(l)) throw new Fallo(400, 'La diapositiva necesita un texto, una imagen o un vídeo.'); return l; };
   laminas('/nueva', (ls, d, c) => { if (ls.length >= MAX.laminas) throw new Fallo(409, `Una presentación puede tener ${MAX.laminas} diapositivas como mucho.`); ls.push(deLamina(c, d)); });
   laminas('/cambiar', (ls, d, c) => { ls[cual(ls, d.i)] = deLamina(c, d); });
   laminas('/mover', (ls, d) => { cual(ls, d.i); cual(ls, d.a); ls.splice(d.a, 0, ...ls.splice(d.i, 1)); });

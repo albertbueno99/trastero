@@ -1,10 +1,11 @@
 /* El editor de concursos: #concursos es la lista y #concurso-7 edita uno. Cada cambio se guarda al momento.
-   Comparte con juego.js: JUEGO, yo, imagen(), imagenes y avisar(). */
+   Comparte con juego.js: JUEGO, yo, imagen(), imagenes y avisar(); y con video.js, el reproductor. */
 'use strict';
 let ed = null, np = 0; // el concurso que se está editando y cuál de sus pruebas se ve
 const PRUEBAS = { tablero: 'Tablero', pregunta: 'Pregunta extra', final: 'Final' }, MAX_PRUEBAS = 12, MAX_LAMINAS = 20;
 const MODOS = { pulsador: 'Pulsador', escrito: 'Todos por escrito', apuesta: 'Con apuesta', libre: 'Sin respuesta' };
-const tituloDe = p => p.nombre || PRUEBAS[p.tipo], vaciaP = x => x.presenta ? !x.laminas.length : !x.texto && !x.imagen;
+const tituloDe = p => p.nombre || PRUEBAS[p.tipo], vaciaP = x => x.presenta ? !x.laminas.length : !x.texto && !x.imagen && !x.video;
+const trozoDe = v => `<img class="foto" src="https://i.ytimg.com/vi/${v.id}/mqdefault.jpg" alt="Vídeo"><small class="trozo">${Dib.video}${aTiempo(v.de)} – ${aTiempo(v.a)}</small>`;
 /** Las pruebas que salen en el orden del concurso; las demás están en reserva. */
 const enOrden = () => ed.pruebas.map((_, i) => i).filter(i => !ed.pruebas[i].reserva);
 let subiendo = false; // mientras suben varias diapositivas no se mueven las pruebas
@@ -35,7 +36,7 @@ function pintarLista(todos) {
 }
 
 /* ---------- un concurso ---------- */
-const celda = x => `<b>${x.valor}</b><span>${x.texto || x.imagen ? (x.imagen && x.texto ? 'Con imagen: ' : '') + h(x.texto || 'Solo imagen') : 'Vacía'}</span>${(x.texto || x.imagen) && !x.respuesta ? '<small>Falta la respuesta</small>' : ''}`;
+const celda = x => `<b>${x.valor}</b><span>${vaciaP(x) ? 'Vacía' : (!x.texto ? '' : x.video ? 'Con vídeo: ' : x.imagen ? 'Con imagen: ' : '') + h(x.texto || (x.video ? 'Solo vídeo' : 'Solo imagen'))}</span>${!vaciaP(x) && !x.respuesta ? '<small>Falta la respuesta</small>' : ''}`;
 function pintarCeldas() {
   $$('.cel', $('#editor')).forEach(b => { const x = ed.pruebas[np].categorias[b.dataset.c].casillas[b.dataset.f]; b.innerHTML = celda(x); b.classList.toggle('vacia', vaciaP(x)); });
 }
@@ -64,13 +65,13 @@ function pintarPregunta() {
   if (!ed || !ed.pruebas[np]) return;
   const p = ed.pruebas[np], b = $('.suelta', $('#editor')); if (p.presenta) return pintarLaminas(); if (!b) return;
   b.classList.toggle('vacia', vaciaP(p));
-  b.innerHTML = vaciaP(p) ? 'Escribir la pista' : `${p.imagen ? imagen(p.imagen, pintarPregunta) : ''}${p.texto ? `<span class="txt">${h(p.texto)}</span>` : ''}<span class="res">${p.respuesta ? h(p.respuesta) : p.modo === 'libre' ? '' : 'Falta la respuesta'}</span>`;
+  b.innerHTML = vaciaP(p) ? 'Escribir la pista' : `${p.video ? trozoDe(p.video) : p.imagen ? imagen(p.imagen, pintarPregunta) : ''}${p.texto ? `<span class="txt">${h(p.texto)}</span>` : ''}<span class="res">${p.respuesta ? h(p.respuesta) : p.modo === 'libre' ? '' : 'Falta la respuesta'}</span>`;
 }
 function pintarLaminas() {
   const caja = $('.laminas', $('#editor')), ls = ed?.pruebas[np]?.laminas; if (!caja || !ls) return;
-  pon(caja, ls.map((l, i) => `<li><button type="button" class="lamina" data-e="lamina" data-i="${i}" aria-label="Diapositiva ${i + 1}">${l.imagen ? imagen(l.imagen, pintarLaminas) : ''}${l.texto ? `<span>${h(l.texto)}</span>` : ''}</button>
+  pon(caja, ls.map((l, i) => `<li><button type="button" class="lamina" data-e="lamina" data-i="${i}" aria-label="Diapositiva ${i + 1}">${l.video ? trozoDe(l.video) : l.imagen ? imagen(l.imagen, pintarLaminas) : ''}${l.texto ? `<span>${h(l.texto)}</span>` : ''}</button>
     <div><button type="button" class="leve cuadro" data-e="pasar" data-i="${i}" data-mas="-1" aria-label="Mover antes la diapositiva ${i + 1}"${i ? '' : ' disabled'}>${Dib.atras}</button><small>${i + 1}</small><button type="button" class="leve cuadro" data-e="pasar" data-i="${i}" data-mas="1" aria-label="Mover después la diapositiva ${i + 1}"${i < ls.length - 1 ? '' : ' disabled'}>${Dib.sigue}</button></div></li>`).join('') +
-    (ls.length < MAX_LAMINAS ? `<li class="nuevas"><button type="button" class="sec" data-e="imagenes"${subiendo ? ' disabled' : ''}>${subiendo || 'Añadir imágenes'}</button><button type="button" class="sec" data-e="texto">Añadir texto</button></li>` : ''));
+    (ls.length < MAX_LAMINAS ? `<li class="nuevas"><button type="button" class="sec" data-e="imagenes"${subiendo ? ' disabled' : ''}>${subiendo || 'Añadir imágenes'}</button><button type="button" class="sec" data-e="texto">Añadir texto o vídeo</button></li>` : ''));
 }
 /** Sube varias imágenes de una vez: cada una es una diapositiva. */
 async function subirLaminas(archivos) {
@@ -79,13 +80,13 @@ async function subirLaminas(archivos) {
   if (caben.length < archivos.length) avisar(`Solo caben ${MAX_LAMINAS} diapositivas.`, true);
   for (const [i, a] of caben.entries()) {
     const di = n => { subiendo = `Subiendo ${i + 1} de ${caben.length}: ${n} %`; if (ed === concurso && np === p) pintarLaminas(); }; di(0);
-    try { const l = { texto: '', imagen: await subirImagen(concurso.id, a, di) }; await deConcurso(concurso.id, '/lamina/nueva', { p, ...l }); ls.push(l); } catch (x) { mal++; avisar(x.message, true); }
+    try { const l = { texto: '', imagen: await subirImagen(concurso.id, a, di), video: null }; await deConcurso(concurso.id, '/lamina/nueva', { p, ...l }); ls.push(l); } catch (x) { mal++; avisar(x.message, true); }
   }
   subiendo = false; if (ed === concurso) { pintarLaminas(); $('#guardado').textContent = mal ? '' : 'Guardado'; }
 }
 function abrirLamina(i) {
   const p = np, id = ed.id, ls = ed.pruebas[p].laminas, nueva = i === ls.length;
-  abrirPista(`Diapositiva ${i + 1}`, nueva ? { texto: '', imagen: null } : ls[i], {
+  abrirPista(`Diapositiva ${i + 1}`, nueva ? { texto: '', imagen: null, video: null } : ls[i], {
     lamina: true, quitar: !nueva && (async () => { await deConcurso(id, '/lamina/borrar', { p, i }); ls.splice(i, 1); }),
     async guardarla(l) { await deConcurso(id, nueva ? '/lamina/nueva' : '/lamina/cambiar', { p, i, ...l }); if (nueva) ls.push(l); },
     sale() { if (np === p) { pintarLaminas(); $(`.lamina[data-i="${Math.min(i, ls.length - 1)}"]`)?.focus(); } }
@@ -154,20 +155,54 @@ function abrirPista(titulo, antes, { borrador, siguiente = false, conValor = tru
   const d = dialogo(titulo, `<form>
       <label>${lamina ? 'Texto' : 'Pista'}<textarea name="texto" maxlength="400">${h(b.texto)}</textarea></label>
       <div class="subida"></div>
-      <div class="fila-b"><button type="button" class="sec" data-imagen>Elegir imagen</button><button type="button" class="leve" data-quitar>Quitar imagen</button><input type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden></div>
+      <div class="recorte" hidden><label>Enlace de YouTube<input name="enlace" inputmode="url" autocomplete="off" value="${b.video ? 'https://youtu.be/' + b.video.id : ''}"></label>
+        <div class="visor" hidden></div>
+        <div class="tiempos" hidden>${[['de', 'Empieza'], ['a', 'Acaba']].map(([k, t]) => `<div><label>${t}<input name="${k}" autocomplete="off" value="${b.video ? aTiempo(b.video[k]) : ''}"></label><button type="button" class="sec" data-ahora="${k}">Marcar aquí</button></div>`).join('')}<button type="button" class="sec" data-probar>Ver fragmento</button></div></div>
+      <div class="fila-b"><button type="button" class="sec" data-imagen>Elegir imagen</button><button type="button" class="sec" data-video>Vídeo de YouTube</button><button type="button" class="leve" data-quitar></button><input type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden></div>
       ${lamina ? '' : `<label>Respuesta<input name="respuesta" maxlength="150" autocomplete="off" value="${h(b.respuesta)}"></label>
       <label${conValor ? '' : ' hidden'}>Puntos<input name="valor" type="number" inputmode="numeric" min="0" max="100000" step="1" required value="${b.valor}"></label>`}
       <div class="dia-b">${quitar ? '<button type="button" class="leve" data-borrar>Borrar diapositiva</button>' : ''}${siguiente ? '<button type="button" class="sec" data-siguiente>Siguiente casilla</button>' : ''}<button type="submit">Listo</button></div></form>`);
   d.classList.add('ancha');
-  const form = $('form', d), archivo = $('[type="file"]', d); let subida = null, sigue = false, borrada = false;
-  const foto = () => { $('.subida', d).innerHTML = b.imagen ? imagen(b.imagen, foto) : ''; $('[data-quitar]', d).hidden = !b.imagen; $('[data-imagen]', d).textContent = b.imagen ? 'Cambiar imagen' : 'Elegir imagen'; };
+  const form = $('form', d), archivo = $('[type="file"]', d); let subida = null, sigue = false, borrada = false, conVideo = !!b.video, visor = null, vez = 0;
+  const foto = () => {
+    $('.subida', d).innerHTML = b.imagen ? imagen(b.imagen, foto) : ''; $('.recorte', d).hidden = !conVideo;
+    $('[data-imagen]', d).hidden = conVideo; $('[data-imagen]', d).textContent = b.imagen ? 'Cambiar imagen' : 'Elegir imagen'; $('[data-video]', d).hidden = conVideo || !!b.imagen;
+    $('[data-quitar]', d).hidden = !conVideo && !b.imagen; $('[data-quitar]', d).textContent = conVideo ? 'Quitar vídeo' : 'Quitar imagen';
+  };
+  /* el fragmento: se ve el vídeo con sus controles y se marca dónde empieza y dónde acaba */
+  const sinVisor = () => { vez++; visor?.quitar(); visor = null; $('.visor', d).hidden = $('.tiempos', d).hidden = true; };
+  const verVideo = async nuevo => {
+    sinVisor(); const mia = vez, caja = document.createElement('div'); $('.visor', d).replaceChildren(caja); $('.visor', d).hidden = $('.tiempos', d).hidden = false; caja.innerHTML = '<p class="cargando">Cargando vídeo…</p>';
+    try {
+      const r = await ponerVideo(caja, b.video, {
+        alListo() { const n = visor?.largo(); if (nuevo && n && b.video && b.video.a > n) { b.video = { ...b.video, de: Math.min(b.video.de, Math.max(0, n - 1)), a: n }; for (const k of ['de', 'a']) form[k].value = aTiempo(b.video[k]); } },
+        alFallar(texto) { if (mia !== vez) return; sinVisor(); b.video = null; form.enlace.value = ''; avisar(texto, true); }
+      });
+      if (mia === vez) visor = r; else r?.quitar();
+    } catch (x) { if (mia === vez) { sinVisor(); avisar(x.message, true); } }
+  };
+  const alEnlace = () => {
+    const t = form.enlace.value.trim(), v = t && leerEnlace(t); if (v && v.id === b.video?.id) return;
+    if (!v) { if (t) avisar('Eso no parece un enlace a un vídeo de YouTube.', true); else { b.video = null; sinVisor(); } return; }
+    b.video = { id: v.id, de: v.de, a: v.de + 15 }; for (const k of ['de', 'a']) form[k].value = aTiempo(b.video[k]); verVideo(true);
+  };
+  /** Pasa a b.video los tiempos escritos; si no valen, avisa y se quedan los que había. */
+  const alTiempo = () => {
+    if (!b.video) return false; const de = aSegundos(form.de.value), a = aSegundos(form.a.value), n = visor?.largo();
+    const mal = de === null || a === null ? 'Escribe los tiempos como 1:05.' : a <= de ? 'El final tiene que ir después del inicio.' : n && a > n ? `El vídeo dura ${aTiempo(n)}.` : null;
+    if (mal) { avisar(mal, true); return false; } b.video = { ...b.video, de, a }; return true;
+  };
+  $('[data-video]', d).onclick = () => { conVideo = true; foto(); form.enlace.focus(); };
+  form.enlace.oninput = () => { if (leerEnlace(form.enlace.value)) alEnlace(); }; form.enlace.onchange = alEnlace;
+  $('[data-probar]', d).onclick = () => { if (alTiempo()) visor?.tramo(b.video.de, b.video.a); };
+  for (const x of $$('[data-ahora]', d)) x.onclick = () => { if (!visor) return; visor.suelto(); const k = x.dataset.ahora, t = visor.momento(); form[k].value = aTiempo(t); if (k === 'de' && (aSegundos(form.a.value) ?? 0) <= t) form.a.value = aTiempo(Math.min(t + 15, visor.largo() || Infinity)); };
   const subir = a => {
-    if (!a || subida) return;
+    if (!a || subida || conVideo) return;
     $('.subida', d).innerHTML = '<p class="cargando">Preparando imagen…</p>'; $('[data-imagen]', d).disabled = true;
     subida = subirImagen(concurso.id, a, n => { const p = $('.cargando', d); if (p) p.textContent = `Subiendo imagen: ${n} %`; }).then(id => { b.imagen = id; }, x => avisar(x.message, true)).then(() => { subida = null; $('[data-imagen]', d).disabled = false; foto(); });
   };
   $('[data-imagen]', d).onclick = () => archivo.click(); archivo.onchange = () => { subir(archivo.files[0]); archivo.value = ''; };
-  $('[data-quitar]', d).onclick = () => { b.imagen = null; foto(); };
+  $('[data-quitar]', d).onclick = () => { if (conVideo) { conVideo = false; b.video = null; form.enlace.value = ''; sinVisor(); } else b.imagen = null; foto(); };
   d.addEventListener('paste', ev => { const a = [...ev.clipboardData.files].find(x => x.type.startsWith('image/')); if (a) { ev.preventDefault(); subir(a); } });
   form.onsubmit = ev => { ev.preventDefault(); d.close(); };
   if (siguiente) $('[data-siguiente]', d).onclick = () => { if (form.reportValidity()) { sigue = true; d.close(); } };
@@ -175,16 +210,17 @@ function abrirPista(titulo, antes, { borrador, siguiente = false, conValor = tru
   // se guarda se cierre como se cierre: con el botón, con Escape o tocando fuera
   d.addEventListener('close', async () => {
     if (subida) { avisar('Terminando de subir la imagen…'); await subida; }
+    if (b.video && !borrada) alTiempo(); sinVisor();
     if (borrada) { if (ed === concurso) sale(false); return; }
-    const nueva = { texto: form.texto.value.trim(), imagen: b.imagen };
+    const nueva = { texto: form.texto.value.trim(), imagen: b.video ? null : b.imagen, video: b.video };
     if (!lamina) { const v = form.valor.value, valor = Number(v); Object.assign(nueva, { respuesta: form.respuesta.value.trim(), valor: v !== '' && Number.isInteger(valor) && valor >= 0 && valor <= 100000 ? valor : antes.valor }); }
-    if (Object.keys(nueva).some(k => nueva[k] !== antes[k])) {
+    if (Object.keys(nueva).some(k => JSON.stringify(nueva[k]) !== JSON.stringify(antes[k]))) {
       try { await guardarla(nueva); } catch (x) { avisar('No se ha guardado. ' + x.message, true); if (ed === concurso) abrirPista(titulo, antes, { borrador: nueva, siguiente, conValor, lamina, quitar, guardarla, sale }); return; }
       Object.assign(antes, nueva); if (ed === concurso) $('#guardado').textContent = 'Guardado';
     }
     if (ed === concurso) sale(sigue);
   });
-  foto(); form.texto.focus();
+  foto(); if (b.video) verVideo(); form.texto.focus();
 }
 function abrirCasilla(c, f) {
   const p = np, id = ed.id, cs = ed.pruebas[p].categorias, filas = cs[0].casillas.length, x = cs[c].casillas[f];
@@ -237,6 +273,6 @@ $('#editor').addEventListener('change', async ev => {
     const v = g === 'modo' ? i.value : g === 'presenta' ? i.value === '1' : i.checked;
     if (await guardar('/prueba/modo', { p, [g]: v })) q[g] = v; if (np === p) { pintarConcurso(); $(`[data-g="${g}"]`, $('#editor'))?.focus(); }
   }
-  else if (g === 'respuesta') { const v = i.value.trim(); if (await guardar('/pregunta', { p, valor: q.valor, texto: q.texto, imagen: q.imagen, respuesta: v })) q.respuesta = v; else i.value = q.respuesta; }
-  else if (g === 'valor') { if (await guardar('/pregunta', { p, texto: q.texto, respuesta: q.respuesta, imagen: q.imagen, valor: entero })) q.valor = entero; else i.value = q.valor; }
+  else if (g === 'respuesta') { const v = i.value.trim(); if (await guardar('/pregunta', { p, valor: q.valor, texto: q.texto, imagen: q.imagen, video: q.video, respuesta: v })) q.respuesta = v; else i.value = q.respuesta; }
+  else if (g === 'valor') { if (await guardar('/pregunta', { p, texto: q.texto, respuesta: q.respuesta, imagen: q.imagen, video: q.video, valor: entero })) q.valor = entero; else i.value = q.valor; }
 });
