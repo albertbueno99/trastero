@@ -57,13 +57,15 @@ export default function ({ ruta, bd, emitir, conectados, Fallo }) {
   };
   const leToca = p => { const j = p.estado === 'curso' ? p.datos.jugadores[p.datos.turno] : null; return j && !j.bot ? j.u : null; };
   /** Mueve a las máquinas hasta que le toque a una persona, y la avisa si no está mirando. */
-  function seguir(p, antes) {
-    const s = p.datos;
-    for (let i = 0; i < 4000 && !s.fin && s.jugadores[s.turno].bot; i++) turnoBot(s, s.turno);
+  /** mira: jugador que acaba de jugar; se le guarda lo que ve tras el turno de cada máquina, para enseñárselo. */
+  function seguir(p, antes, mira = -1) {
+    const s = p.datos, pasos = [];
+    for (let i = 0; i < 4000 && !s.fin && s.jugadores[s.turno].bot; i++) { const b = s.turno; turnoBot(s, b); if (mira >= 0 && pasos.length < 8) pasos.push({ j: b, v: vista(s, mira) }); }
     if (s.fin) p.estado = 'fin';
     guarda(p);
     const ahora = leToca(p);
     if (ahora && ahora !== antes && !conectados().includes(ahora)) avisar(ahora);
+    return pasos;
   }
   const resumen = (p, yo) => {
     const d = p.datos, sala = p.estado === 'sala', js = sala ? d.plazas : d.jugadores;
@@ -143,8 +145,9 @@ export default function ({ ruta, bd, emitir, conectados, Fallo }) {
     const s = p.datos, j = s.jugadores.findIndex(q => q.u === yo.id && !q.bot);
     if (j < 0) throw new Fallo(403, 'No juegas en esta partida.');
     try { aplicar(s, j, d.a); } catch (e) { if (e instanceof Regla) throw new Fallo(400, e.message); throw e; }
-    if (s.fin || s.turno !== j) seguir(p, yo.id); else guarda(p);
-    return { v: vista(s, j) };
+    let pasos = [];
+    if (s.fin || s.turno !== j) pasos = seguir(p, yo.id, j); else guarda(p);
+    return { v: vista(s, j), pasos };
   });
 
   /** Dejar la partida (o relevar a quien no aparece): su tribu pasa a llevarla la máquina. */

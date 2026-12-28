@@ -1,7 +1,7 @@
 /* Reglas de Kofutopia: partidas enteras entre máquinas y los casos que más duelen si fallan. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { crear, aplicar, vista, alcanzables, objetivos, choque, renta, dist, vecinas, Regla, TRIBUS, UNIDADES, cas, ciudadEn, unidadEn } from '../juegos/kofutopia/web/reglas.js';
+import { crear, aplicar, vista, alcanzables, objetivos, choque, renta, dist, vecinas, puedeAcampar, trabajo, puedeFundar, Regla, TRIBUS, UNIDADES, cas, ciudadEn, unidadEn } from '../juegos/kofutopia/web/reglas.js';
 import { turnoBot } from '../juegos/kofutopia/bot.js';
 
 const plazas = k => Object.keys(TRIBUS).slice(0, k).map((t, i) => ({ u: i + 1, nombre: 'J' + (i + 1), tribu: t, bot: 1 }));
@@ -97,6 +97,7 @@ test('edades, edificios, torres, saqueo y colonos', () => {
   assert.equal(sin.m - renta(s, j).m, 2, 'un aldeano en el bosque trae 2 de madera');
   const [lx, ly] = idx((c, x, y) => c.o == null && !c.ci && !c.ru && c.t === 'l' && !unidadEn(s, x, y) && s.mapa.some((q, k) => q.o === j && dist(k % s.n, Math.floor(k / s.n), x, y) === 2));
   Object.assign(peon, { x: lx, y: ly, atq: 0, mov: 0 }); yo.rec.m = 50;
+  assert.equal(typeof puedeAcampar(vista(s, j), peon), 'boolean', 'también con el mapa a medio descubrir');
   aplicar(s, j, { t: 'acampar', u: peon.id });
   assert.equal(cas(s, lx, ly).e, 'campamento'); assert.equal(cas(s, lx, ly).o, j);
   s.unidades = s.unidades.filter(u => u.tipo !== 'aldeano');

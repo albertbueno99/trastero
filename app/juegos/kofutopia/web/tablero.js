@@ -5,7 +5,7 @@ import * as T from './tres.js';
 const ALTO = { p: .07, a: .09, l: .16, b: .16, m: .2 };
 const TONO = { l: ['#b9cf7a', '#b2c972', '#c0d583'], b: ['#93bb6c', '#8cb565', '#9ac173'], m: ['#cbbea2', '#c2b598', '#d2c6ab'], a: ['#86cde0', '#7fc8dc', '#8dd2e4'], p: ['#559fc6', '#4f99c0', '#5ba5cb'] };
 /** Relieve: cada loseta tiene su altura, en escalones suaves, para que el tablero no sea una tabla. */
-const alto = (c, x, y) => { if (c.t === 'p') return .05; if (c.t === 'a') return .09; const v = (Math.sin(x * .7 + 1.3) + Math.cos(y * .6 + .5) + Math.sin((x + y) * .41 + 2)) / 3; return .16 + Math.round((v + 1) * 1.5) * .055 + (c.t === 'm' ? .1 : 0); };
+const alto = (c, x, y) => { if (c.t === 'p') return .04; if (c.t === 'a') return .07; const v = (Math.sin(x * .55 + 1.3) + Math.cos(y * .5 + .5) + Math.sin((x + y) * .33 + 2)) / 3; return .17 + Math.max(0, Math.min(3, Math.round((v + .75) * 2))) * .085 + (c.t === 'm' ? .13 : 0); };
 const TIERRA = ['#8a6a48', '#84643f', '#917150'], ROCA = ['#8d867a', '#878074', '#948d81'];
 const SECO = ['#d6cf86', '#cfc87e', '#dcd590'], FRESCO = ['#a3c46a', '#9cbe63', '#aaca72'];
 const PARED = '#f1e6cf', MADERA = '#8a5a33', PIEDRA = '#9aa0a6', PIEL = '#f0c9a0', METAL = '#cfd4db', HOJA = '#3f8a4d', OSCURO = '#3a332c', ORO = '#e8b923';
@@ -21,8 +21,8 @@ export function crearTablero(lienzo, R) {
   rend.shadowMap.enabled = true; rend.shadowMap.type = T.PCFSoftShadowMap;
   const escena = new T.Scene(); escena.background = new T.Color('#2b1d14');
   const camara = new T.PerspectiveCamera(FOV, 1, .5, 120);
-  escena.add(new T.HemisphereLight(0xfff3dd, 0x6a5440, 1.25));
-  const sol = new T.DirectionalLight(0xfff8ea, 1.9);
+  escena.add(new T.HemisphereLight(0xfff1d6, 0x4d3f33, 1.05));
+  const sol = new T.DirectionalLight(0xfff2d8, 2.3);
   sol.castShadow = true; sol.shadow.mapSize.set(1536, 1536); sol.shadow.bias = -.0015; sol.shadow.normalBias = .02;
   Object.assign(sol.shadow.camera, { left: -13, right: 13, top: 13, bottom: -13, near: 1, far: 60 });
   sol.shadow.camera.updateProjectionMatrix();
@@ -58,7 +58,7 @@ export function crearTablero(lienzo, R) {
     }
     return matTribu.get(k);
   }
-  (async () => {
+  const listo = (async () => {
     const v = new URL(import.meta.url).search;
     const foto = n => new Promise((ok, mal) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => mal(new Error('sin textura')); i.src = `/kofutopia/${n}.png` + v; });
     const [d, img, d2, ...fotos] = await Promise.all([fetch('/kofutopia/modelos.json' + v).then(q => q.json()), foto('kaykit'), fetch('/kofutopia/figuras.json' + v).then(q => q.json()), ...ROPA.map(n => foto('fig-' + n))]);
@@ -66,7 +66,8 @@ export function crearTablero(lienzo, R) {
     for (const dd of [d, d2]) desempaqueta(dd);
     atlas = img;
     if (ultimo) { const e = ultimo; ultimo = null; firma = ''; api.pinta(e); }
-  })().catch(e => console.warn('Sin modelos:', e.message));
+  })();
+  listo.catch(e => console.warn('Sin modelos:', e.message));
   function desempaqueta(d) {
     const bin = Uint8Array.from(atob(d.b), c => c.charCodeAt(0)).buffer;
     for (const [n, [V, I, o, x0, y0, z0, x1, y1, z1]] of Object.entries(d.m)) {
@@ -167,7 +168,7 @@ export function crearTablero(lienzo, R) {
     else if (c.t === 'l' && !lleno && !c.r && !c.ru && !c.c) {
       if (q < .07) M(P, 'rock_single_' + 'ABCD'[Math.floor(q * 57)], null, .16, cx + .26, h, cz - .26, x);
       else if (q < .14) M(P, 'tree_single_A', null, .2, cx - .28, h + .02, cz - .28, y);
-      else if (q > .93) M(P, 'hill_single_A', null, .42, cx - .1, h, cz - .2, x);
+      else if (q > .8) M(P, q > .9 ? 'hill_single_A' : 'hill_single_B', null, .46, cx - .08, h, cz - .18, x);
     } else if (c.t === 'a' && !lleno && !c.r) {
       if (q < .16) { M(P, 'waterlily_A', null, .13, cx - .22, h, cz + .2, x); M(P, 'waterlily_B', null, .16, cx + .12, h, cz + .3, y); }
       else if (q > .88) M(P, 'waterplant_B', null, .1, cx + .3, h, cz - .26, x);
@@ -182,10 +183,11 @@ export function crearTablero(lienzo, R) {
     P.push(['caja', '#4a3120', [140, .2, 140], [mx, -.42, mz]], ['caja', '#7c5330', [n + 1.9, .3, fondo + 1.4], [mx, -.17, mz]], ['caja', '#1f2a33', [n + .9, .3, fondo + .4], [mx, -.14, mz]]);
     for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
       const c = s.mapa[y * n + x], cx = wx(x, y), cz = wz(y), q = Math.floor(azar(x, y) * 3);
-      if (!c) { P.push(['hex', q ? '#2c3945' : '#313f4c', [.96, .05, .96], [cx, .025, cz]]); continue; }
+      if (!c) { P.push(['hex', ['#4b3d2f', '#463829', '#504233'][q], [.95, .06, .95], [cx, .03, cz]], ['hex', '#5a4a39', [.62, .012, .62], [cx, .066, cz]]); continue; }
       const h = alto(c, x, y);
       const clima = Math.sin(x * .45 + n) * Math.cos(y * .38 + .7), tono = c.t === 'l' && clima > .45 ? SECO : c.t === 'l' && clima < -.5 ? FRESCO : TONO[c.t];
-      if (atlas) { if (c.t === 'a' || c.t === 'p') M(P, 'hex_water', null, 1.1547, cx, h + .1, cz, 0, 1, c.t === 'p' ? '#9fb4e6' : '#ffffff'); else M(P, 'hex_grass', null, 1.1547, cx, h, cz, 0, 1, c.t === 'm' ? ['#cdbfa6', '#c6b89e', '#d3c6ae'][q] : c.t === 'b' ? ['#d6e6c4', '#cfe0bc', '#dcebcb'][q] : clima > .45 ? ['#f6f0c4', '#f1eabc', '#f9f4cc'][q] : ['#ffffff', '#f4faee', '#fbfff2'][q]); }
+      const agua = c.t === 'a' || c.t === 'p', v2 = azar(x, y, 7);
+      if (atlas) { if (agua) M(P, 'hex_water', null, 1.1547, cx, h + .1, cz, 0, 1, c.t === 'p' ? ['#7f9fe0', '#7898da', '#86a6e6'][q] : ['#d8f0ff', '#cdeaff', '#e2f5ff'][q]); else M(P, 'hex_grass', null, 1.1547, cx, h, cz, 0, 1, c.t === 'm' ? ['#bdb6a6', '#b3ac9c', '#c6bfb0'][q] : c.t === 'b' ? ['#9fc98f', '#96c286', '#a8d098'][q] : clima > .45 ? ['#e6e4a8', '#dedc9e', '#ecebb4'][q] : clima < -.4 ? ['#b4dc98', '#aad58e', '#bde2a2'][q] : ['#cfe6a0', '#c6e096', '#d7ebaa'][q]); }
       else if (c.t === 'a' || c.t === 'p') P.push(['hex', tono[q], [.97, h, .97], [cx, h / 2, cz]]);
       else P.push(['hex', (c.t === 'm' ? ROCA : TIERRA)[q], [.98, h - .04, .98], [cx, (h - .04) / 2, cz]], ['hex', tono[q], [.93, .04, .93], [cx, h - .02, cz]]);
       if (atlas) adorno(P, s, c, x, y, cx, cz, h);
@@ -195,7 +197,14 @@ export function crearTablero(lienzo, R) {
         P.push(['cil', '#6e4526', [.05, .12, .05], [tx, h + .06, tz]], ['cono', i % 2 ? HOJA : '#357a43', [.26 * k, .4 * k, .26 * k], [tx, h + .12 + .2 * k, tz]]);
       });
       if (c.t === 'm' && !atlas) { const k = c.e ? .6 : 1, a = c.e ? -.2 : 0; P.push(['cono4', '#8f8474', [.62 * k, .5 * k, .62 * k], [cx - .12 + a, h + .25 * k, cz - .1 + a], .4], ['cono4', '#f4f1ea', [.22 * k, .18 * k, .22 * k], [cx - .12 + a, h + .42 * k, cz - .1 + a], .4]); if (!c.e) P.push(['cono4', '#7d7365', [.44, .34, .44], [cx + .22, h + .17, cz + .16], 1], ['cono4', '#f4f1ea', [.15, .12, .15], [cx + .22, h + .29, cz + .16], 1]); }
+      if (!agua && !c.ci) { // manchas de hierba, matas, flores y piedras: que una casilla vacía no sea una tabla
+        const libre = !c.e && !c.ru, n1 = c.t === 'm' ? 2 : libre ? 5 : 2;
+        for (let i = 0; i < n1; i++) { const a = azar(x, y, 20 + i) * 6.283, d = .2 + azar(x, y, 30 + i) * .2, k = .1 + azar(x, y, 40 + i) * .12; P.push(['hex', c.t === 'm' ? '#8f897b' : c.t === 'b' ? ['#5f9440', '#578b3a'][i % 2] : clima > .45 ? ['#b3ae5c', '#a8a352'][i % 2] : ['#86ad3e', '#7ba236', '#90b648'][i % 3], [k * 1.6, .012, k], [cx + Math.cos(a) * d, h + .006, cz + Math.sin(a) * d * .9], a]); }
+        if (c.t !== 'm') for (let i = 0; i < (libre ? 6 : 3); i++) { const a = azar(x, y, 50 + i) * 6.283, d = .3 + azar(x, y, 60 + i) * .14, tx = cx + Math.cos(a) * d, tz = cz + Math.sin(a) * d * .9, s1 = .035 + azar(x, y, 70 + i) * .03; P.push(['cono4', i % 2 ? '#6fae4f' : '#5c9c45', [s1, s1 * 2.4, s1], [tx, h + s1 * 1.2, tz], a]); if (i % 3 === 0 && c.t === 'l') P.push(['octa', ['#f6e27a', '#f2a7c0', '#ffffff'][Math.floor(v2 * 3)], [.03, .03, .03], [tx + .05, h + .035, tz + .02]]); }
+        if (v2 > .55) P.push(['ico', '#a7a195', [.07, .05, .06], [cx + .33 * Math.cos(v2 * 40), h + .02, cz + .3 * Math.sin(v2 * 40)], v2 * 9]);
+      }
       const lados = R.vecinas(x, y).map(([a, b]) => { const dx = wx(a, b) - cx, dz = wz(b) - cz; return { v: R.cas(s, a, b), dx, dz }; });
+      if (agua) { for (const { v, dx, dz } of lados) if (v && v.t !== 'a' && v.t !== 'p') P.push(['caja', '#e6d59c', [.56, .04, .13], [cx + dx * .44, h + .012, cz + dz * .44], Math.atan2(dx, dz)], ['caja', '#f8fbff', [.4, .012, .035], [cx + dx * .3, h + .008, cz + dz * .3], Math.atan2(dx, dz)]); if (v2 > .5) P.push(['caja', '#f2f8ff', [.2, .01, .03], [cx - .1 + v2 * .2, h + .006, cz + .1 - v2 * .3], .3], ['caja', '#f2f8ff', [.13, .01, .025], [cx + .12, h + .006, cz - .16 + v2 * .2], .3]); }
       if (c.c) { let alguno = false; for (const { v, dx, dz } of lados) if (v && (v.c || v.ci)) { alguno = true; P.push(['caja', '#b08a56', [.52, .02, .13], [cx + dx * .25, h + .012, cz + dz * .25], Math.atan2(-dz, dx)]); } P.push(['cil', '#b08a56', [alguno ? .15 : .3, .02, alguno ? .15 : .3], [cx, h + .012, cz]]); }
       if (c.e) edificio(P, c.e, cx, h, cz, tinta(c.o)); else if (c.r) recurso(P, c.r, cx, h, cz);
       if (c.ru && atlas) M(P, 'building_destroyed', null, .72, cx, h, cz - .06, x);
@@ -305,12 +314,13 @@ export function crearTablero(lienzo, R) {
     for (const [id, m] of tropas) if (!vivas.has(id)) { tropas.delete(id); if (ultimo) anims.push({ o: m.g, t0: performance.now(), dur: 520, tipo: 'cae' }); else grupoU.remove(m.g); }
   }
 
-  const matMarca = { ir: new T.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: .85, depthTest: false }), rojo: new T.MeshBasicMaterial({ color: '#ff4033', transparent: true, opacity: .95, depthTest: false, side: T.DoubleSide }), sel: new T.MeshBasicMaterial({ color: '#ffd166', transparent: true, opacity: .95, depthTest: false, side: T.DoubleSide }), borde: new T.MeshBasicMaterial({ color: '#10161f', transparent: true, opacity: .5, depthTest: false }) };
+  const matMarca = { activa: new T.MeshBasicMaterial({ color: '#ffe08a', transparent: true, opacity: .8, depthTest: false, side: T.DoubleSide }), ir: new T.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: .85, depthTest: false }), rojo: new T.MeshBasicMaterial({ color: '#ff4033', transparent: true, opacity: .95, depthTest: false, side: T.DoubleSide }), sel: new T.MeshBasicMaterial({ color: '#ffd166', transparent: true, opacity: .95, depthTest: false, side: T.DoubleSide }), borde: new T.MeshBasicMaterial({ color: '#10161f', transparent: true, opacity: .5, depthTest: false }) };
   function marcar(e) {
     marcas.clear(); rotulos.clear();
     const { s } = e, plano = (geo, m, x, y, k, alto = .03) => { const o = new T.Mesh(GEO[geo], m); o.rotation.x = -Math.PI / 2; o.scale.setScalar(k); o.position.set(wx(x, y), alturaEn(s, x, y) + alto, wz(y)); o.renderOrder = 5; marcas.add(o); };
     for (const p of e.ir.values()) { plano('disco', matMarca.borde, p.x, p.y, .32); plano('disco', matMarca.ir, p.x, p.y, .25, .035); }
     for (const { o, r } of e.blancos) { plano('aro', matMarca.rojo, o.x, o.y, .9); const sp = letrero((r.mata ? '☠' : '−' + r.dano) + (r.contra ? ` ↩${r.contra}` : ''), '#c4332b', '#fff', .26); sp.position.set(wx(o.x, o.y), 1.1, wz(o.y)); rotulos.add(sp); }
+    for (const u of s.unidades) if (e.activas?.has(u.id) && !(e.sel && e.sel.x === u.x && e.sel.y === u.y)) plano('aro', matMarca.activa, u.x, u.y, .62, .03);
     if (e.sel) plano('aro', matMarca.sel, e.sel.x, e.sel.y, .98, .04);
     for (const c of s.ciudades) {
       const sp = letrero((c.cap ? '★ ' : '') + c.nombre + (c.dueno >= 0 ? ' ' + c.nivel : ''), 'rgba(16,22,34,.82)', c.elegir && c.dueno === s.yo ? '#ffd166' : '#fff', .2);
@@ -351,6 +361,32 @@ export function crearTablero(lienzo, R) {
   }
   const pedir = () => { if (!pedido) { pedido = true; requestAnimationFrame(cuadro); } };
 
+  /* ---------- la muestra de cada tribu para el selector ---------- */
+  const SENA = { brezo: [['tree_single_B', .34, .42, -.2], ['tree_single_B', .3, .62, .0], ['building_grain', .5, .34, .22]], cumbre: [['mountain_A', .7, .42, -.22], ['resource_stone', .3, .5, .26]], ribera: [['hex_water', .75, .52, .12, .02], ['barrel', .12, .2, .3], ['crate_A_big', .13, .34, .38]], fronda: [['tree_single_A', .36, .4, -.3], ['tree_single_A', .3, .62, -.12], ['tent', .34, .44, .16], ['target', .16, .68, .3]], estepa: [['building_grain', .62, .44, .0], ['hill_single_A', .4, .4, -.36]], yunque: [['tower_A', .36, .46, -.2], ['blacksmith', .46, .46, .22]], senda: [['tent', .4, .44, -.14], ['crate_A_big', .14, .62, .16], ['barrel', .12, .4, .26]], candil: [['church', .46, .44, -.16], ['well', .2, .5, .28]] };
+  const retratos = new Map(); let rend2 = null, esc2 = null, cam2 = null;
+  async function retrato(destino, tribu) {
+    if (!retratos.has(tribu)) {
+      await listo;
+      if (!rend2) {
+        rend2 = new T.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); rend2.setSize(360, 270, false);
+        esc2 = new T.Scene(); esc2.add(new T.HemisphereLight(0xfff1d6, 0x4d3f33, 1.3)); const l = new T.DirectionalLight(0xfff2d8, 2.2); l.position.set(-3, 6, 4); esc2.add(l);
+        cam2 = new T.PerspectiveCamera(30, 4 / 3, .1, 20); cam2.position.set(0, 2.05, 3.2); cam2.lookAt(0, .2, -.02);
+      }
+      const g = new T.Group(), col = R.TRIBUS[tribu].color;
+      const pone = (n, tinta, ancho, x, z, y = 0, ry = 0) => { const m = new T.Mesh(MOD[n].g, matDe(tinta)); m.scale.setScalar(ancho / MOD[n].ancho); m.position.set(x, y, z); m.rotation.y = ry; g.add(m); };
+      pone('hex_grass', null, 2.1, 0, 0);
+      pone('home_A', col, .3, -.5, -.28, 0, .3); pone('home_B', col, .32, -.22, -.5, 0, -.2); pone('tower_B', col, .3, -.62, .06); pone('flag_blue', col, .2, -.3, -.1, 0, 1);
+      for (const [n, a, x, z, y] of SENA[tribu]) pone(n, n === 'tower_A' || n === 'blacksmith' || n === 'church' || n === 'tent' ? col : null, a, x, z, y || 0);
+      const tipo = { estepa: 'jinete', yunque: 'escudero' }[tribu] || 'lancero';
+      const m1 = mini({ tipo }, col); m1.position.set(-.06, 0, .3); m1.scale.setScalar(1.05); g.add(m1);
+      if (tribu === 'senda') { const m2 = mini({ tipo }, col); m2.position.set(-.5, 0, .44); m2.scale.setScalar(1.05); g.add(m2); }
+      const al = mini({ tipo: 'aldeano' }, col); al.position.set(.28, 0, .62); al.scale.setScalar(.8); g.add(al);
+      esc2.add(g); rend2.render(esc2, cam2); esc2.remove(g);
+      const c = document.createElement('canvas'); c.width = 360; c.height = 270; c.getContext('2d').drawImage(rend2.domElement, 0, 0); retratos.set(tribu, c);
+    }
+    if (destino.isConnected) { destino.width = 360; destino.height = 270; destino.getContext('2d').drawImage(retratos.get(tribu), 0, 0); }
+  }
+
   const rayo = new T.Raycaster(), suelo = new T.Plane(new T.Vector3(0, 1, 0), -.2), punto = new T.Vector3();
   return api = {
     /** e: { s, cam, sel, ir, blancos, efectos, miTurno, entero } (entero: cambió la partida, no solo la cámara) */
@@ -365,6 +401,7 @@ export function crearTablero(lienzo, R) {
       if (nueva || e.marcas !== ultimo?.marcas) marcar(e);
       ultimo = e; pedir();
     },
+    retrato,
     casilla(px, py) {
       const b = lienzo.getBoundingClientRect();
       rayo.setFromCamera(new T.Vector2((px - b.left) / b.width * 2 - 1, -((py - b.top) / b.height) * 2 + 1), camara);

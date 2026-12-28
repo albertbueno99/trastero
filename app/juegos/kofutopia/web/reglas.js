@@ -371,7 +371,7 @@ export function trabajo(s, u) {
   if (c.t === 'b') return { m: 2 };
   return null;
 }
-export const puedeAcampar = (s, u) => { const c = cas(s, u.x, u.y); return u.tipo === 'aldeano' && !u.mar && !u.atq && c.o == null && !c.ci && !c.e && !c.ru && (c.t === 'l' || c.t === 'b') && s.mapa.some((q, i) => q.o === u.j && dist(i % s.n, Math.floor(i / s.n), u.x, u.y) <= 2); };
+export const puedeAcampar = (s, u) => { const c = cas(s, u.x, u.y); return !!c && u.tipo === 'aldeano' && !u.mar && !u.atq && c.o == null && !c.ci && !c.e && !c.ru && (c.t === 'l' || c.t === 'b') && s.mapa.some((q, i) => q && q.o === u.j && dist(i % s.n, Math.floor(i / s.n), u.x, u.y) <= 2); };
 export const cambio = (s, j) => tiene(s, j, 'banca') ? 2 : 3;
 export const tieneMercado = (s, j) => s.mapa.some(q => q && q.e === 'mercado' && q.o === j);
 

@@ -43,7 +43,7 @@ async function pintarLista() {
 }
 
 const nuevaP = { modo: 'puntos', limite: 45, tam: 0, mapa: 'continente', tribu: null };
-const tribus = (elegida, cogidas = []) => `<div class="tribus">${Object.entries(R.TRIBUS).map(([id, t]) => `<button type="button" class="tribu${elegida === id ? ' si' : ''}" style="--c:${t.color}" data-tribu="${id}" ${cogidas.includes(id) ? 'disabled' : ''}><b>${t.nombre}</b><span>${t.lema}</span></button>`).join('')}</div>`;
+const tribus = (elegida, cogidas = []) => `<div class="tribus">${Object.entries(R.TRIBUS).map(([id, t]) => `<button type="button" class="tribu${elegida === id ? ' si' : ''}" style="--c:${t.color}" data-tribu="${id}" ${cogidas.includes(id) ? 'disabled' : ''}><canvas data-retrato="${id}" width="360" height="270" aria-hidden="true"></canvas><b>${t.nombre}</b><span>${t.lema}</span><small>${t.tec ? 'Empieza sabiendo ' + R.TECS[t.tec].n : 'Empieza sin técnica'}</small></button>`).join('')}</div>`;
 const opcion = (grupo, valor, texto, act) => `<button type="button" class="op${act ? ' si' : ''}" data-op="${grupo}" data-valor="${valor}">${texto}</button>`;
 const NOTA_MODO = { puntos: 'Gana quien tenga más puntos al acabar las rondas.', conquista: 'Gana quien quede en pie. Si nadie cae en 80 rondas, deciden los puntos.', maravilla: 'Gana quien levante una Maravilla y la conserve cinco turnos. Si nadie lo logra en 70 rondas, deciden los puntos.' };
 const NOTA_MAPA = { continente: 'Tierra grande con costas y mares alrededor.', tierra: 'Casi todo tierra: los vecinos están a pie.', islas: 'Mucha agua: hacen falta puertos y barcos.' };
@@ -79,6 +79,10 @@ function pintarSala() {
     </div>
     ${jefe ? '' : '<p class="nota">La partida empieza cuando quiera quien la creó.</p>'}</div>`);
 }
+
+/** Pinta la muestra en 3D de cada tribu en los selectores (si el aparato puede). */
+function retratos() { for (const c of $$('canvas[data-retrato]')) { if (T3) T3.retrato(c, c.dataset.retrato).catch(() => { c.hidden = true; }); else c.hidden = true; } }
+new MutationObserver(() => { if ($('canvas[data-retrato]:not([data-ok])')) { $$('canvas[data-retrato]').forEach(c => c.dataset.ok = 1); retratos(); } }).observe(pant, { childList: true, subtree: true });
 
 /* ---------- avisos de turno en el móvil ---------- */
 const puedeAvisos = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
@@ -186,7 +190,8 @@ function htmlRecursos() {
 /* ---------- la partida ---------- */
 const conAlgo = () => miTurno() ? s.unidades.filter(u => u.j === s.yo && (R.alcanzables(s, u).size || R.objetivos(s, u).length || R.puedeTomar(s, u) || R.puedeFundar(s, u) || (!u.mov && !u.atq && R.cas(s, u.x, u.y).ru))) : [];
 
-function poner(v, antes) {
+function poner(v, antes, deRepaso, vuelve) {
+  const eraMio = antes ? antes.yo >= 0 && !antes.fin && antes.turno === antes.yo : null;
   s = v; P.v = v;
   if (antes) for (const u of antes.unidades) { // qué ha cambiado a la vista
     const d = s.unidades.find(o => o.id === u.id);
@@ -195,14 +200,64 @@ function poner(v, antes) {
     else if (d.vida > u.vida) efectos.push({ x: d.x, y: d.y, txt: '+' + (d.vida - u.vida), bien: 1, t: performance.now() });
   }
   if (selU != null) { const u = s.unidades.find(o => o.id === selU && o.j === s.yo); if (u && miTurno()) sel = { x: u.x, y: u.y }; else selU = null; }
-  calcular(); barra(); ficha(); pintar();
+  calcular(); barra(); ficha(); avisos(); pintar();
   if (abierto) $('.hoja', abierto.d).innerHTML = abierto.pinta();
+  if (!deRepaso && miTurno() && (eraMio !== true || vuelve)) { const p = yoJ(), nuevas = antes ? s.registro.filter(e => e.j !== s.yo && !antes.registro.some(o => o.r === e.r && o.txt === e.txt)).slice(-2) : []; anunciar('¡Tu turno!', `Ronda ${s.ronda}${s.modo === 'puntos' ? ' de ' + s.limite : ''}${s.ronda === 1 ? '<br><small>Lleva a tus aldeanos a un bosque o a la fruta y mira abajo qué puedes hacer.</small>' : ''}${s.ronda > 1 ? ' · cobras ' + Object.entries(R.RECURSOS).filter(([k]) => p.renta[k]).map(([k, r]) => '+' + p.renta[k] + r.e).join(' ') : ''}${nuevas.map(e => '<br><small>' + h(e.txt) + '</small>').join('')}`, nuevas.length ? 2600 : 1700, 'mio'); }
   if (s.fin && finVisto !== P.id) { finVisto = P.id; hoja(s.fin.ganador === s.yo ? '¡Has ganado!' : `Gana ${s.jugadores[s.fin.ganador].nombre}`, htmlGente); }
+}
+/* ---------- que se note de quién es el turno ---------- */
+const espera = ms => new Promise(ok => setTimeout(ok, ms));
+let viendo = null, saltar = false;
+async function anunciar(titulo, texto, ms = 1700, clase = '') {
+  const el = $('#anuncio');
+  el.className = 'anuncio ' + clase; el.innerHTML = `<b>${h(titulo)}</b>${texto ? `<span>${texto}</span>` : ''}`; el.hidden = false;
+  void el.offsetWidth; el.classList.add('ver');
+  await espera(ms); el.classList.remove('ver'); await espera(220); el.hidden = true;
+}
+/** Enseña deprisa lo que ha hecho cada máquina (lo que yo alcanzo a ver), con botón para saltarlo. */
+async function repasar(pasos, antes) {
+  saltar = false; let previo = antes;
+  for (const p of pasos) {
+    if (saltar) break;
+    viendo = p.v.jugadores[p.j]; viendo.j = p.j;
+    const cambia = p.v.unidades.find(u => u.j === p.j && !previo.unidades.some(o => o.id === u.id && o.x === u.x && o.y === u.y));
+    poner(p.v, previo, true); previo = p.v;
+    for (let i = 0; i < (cambia ? 11 : 5) && !saltar; i++) await espera(100);
+  }
+  viendo = null; s = previo;
+}
+acciones.saltar = () => { saltar = true; };
+/** Lo que queda por hacer este turno, para que nadie se pierda: [{ txt, ir }] */
+function porHacer() {
+  if (!miTurno()) return [];
+  const p = yoJ(), v = [], mias = s.unidades.filter(u => u.j === s.yo);
+  if (s.ronda <= 2) v.push({ txt: '❓ Cómo se juega', ir: acciones.ayuda });
+  const elegir1 = s.ciudades.find(c => c.dueno === s.yo && c.elegir);
+  if (elegir1) v.push({ txt: `🎁 ${elegir1.nombre}: elige mejora`, ir: () => { selU = null; sel = { x: elegir1.x, y: elegir1.y }; calcular(); ficha(); centrar(elegir1.x, elegir1.y); } });
+  const parados = mias.filter(u => u.tipo === 'aldeano' && !u.mar && !R.trabajo(s, u) && !(R.cas(s, u.x, u.y).e && R.cas(s, u.x, u.y).o === s.yo));
+  if (parados.length) v.push({ txt: `🧑‍🌾 ${cuantas(parados.length, 'aldeano sin trabajo', 'aldeanos sin trabajo')}`, ir: () => { const u = parados[0]; elegir(u.x, u.y, true); centrar(u.x, u.y); } });
+  const tropas = conAlgo().filter(u => u.tipo !== 'aldeano');
+  if (tropas.length) v.push({ txt: `⚔️ ${cuantas(tropas.length, 'tropa por mover', 'tropas por mover')}`, ir: () => { const u = tropas[(tropas.findIndex(q => q.id === selU) + 1) % tropas.length]; elegir(u.x, u.y, true); centrar(u.x, u.y); } });
+  const pe = R.precioEdad(s, s.yo);
+  if (pe && !R.faltaEdad(s, s.yo) && R.llega(p, pe)) v.push({ txt: `🏛️ Puedes pasar a ${R.EDADES[p.edad + 1].n}`, ir: acciones.tecnicas });
+  else if (Object.keys(R.TECS).some(t => !p.tecs.includes(t) && R.TECS[t].edad <= p.edad && (!R.TECS[t].de || p.tecs.includes(R.TECS[t].de)) && R.llega(p, R.precio(s, s.yo, t)))) v.push({ txt: '📜 Puedes aprender una técnica', ir: acciones.tecnicas });
+  const crece = s.ciudades.find(c => c.dueno === s.yo && c.nivel < 8 && !c.elegir && R.llega(p, R.precioCrecer(c)));
+  if (crece) v.push({ txt: `🏘️ ${crece.nombre} puede crecer`, ir: () => { selU = null; sel = { x: crece.x, y: crece.y }; calcular(); ficha(); centrar(crece.x, crece.y); } });
+  const vacia = s.ciudades.find(c => c.dueno === s.yo && !R.unidadEn(s, c.x, c.y) && (R.tropas(s, c) < R.cupo(s, c) || R.civiles(s, c) < R.cupoCivil(c)) && p.rec.c >= 3);
+  if (vacia) v.push({ txt: `🛠️ ${vacia.nombre} puede entrenar`, ir: () => { selU = null; sel = { x: vacia.x, y: vacia.y }; calcular(); ficha(); centrar(vacia.x, vacia.y); } });
+  return v;
+}
+let tareas = [], activas = new Set();
+function avisos() {
+  const el = $('#avisos'); tareas = porHacer();
+  el.hidden = !miTurno() || !!sel || !!viendo;
+  if (!el.hidden) pon(el, tareas.length ? tareas.map((t, i) => `<button type="button" class="chip" data-tarea="${i}">${h(t.txt)}</button>`).join('') : '<span class="chip hecho">✓ Nada pendiente: puedes terminar el turno</span>');
 }
 function calcular() {
   const u = selU != null && s.unidades.find(o => o.id === selU);
   ir = u && miTurno() ? R.alcanzables(s, u) : new Map();
   blancos = u && miTurno() ? R.objetivos(s, u).map(o => ({ o, r: R.choque(s, u, o) })) : [];
+  activas = new Set(viendo ? [] : conAlgo().map(q => q.id));
   marcas++;
 }
 function barra() {
@@ -211,22 +266,26 @@ function barra() {
   $('#b-ronda').textContent = (s.fin ? 'Terminada' : `Ronda ${s.ronda}${s.modo === 'puntos' ? '/' + s.limite : ''}`) + (p ? ` · ⭐ ${p.puntos} · ${R.EDADES[p.edad].n}` : ' · 👁 mirando');
   pon($('#b-rec'), p ? Object.entries(R.RECURSOS).map(([k, r]) => `<span>${r.e}<b>${p.rec[k]}</b><small>+${p.renta[k]}</small></span>`).join('') : '');
   $('#b-rec').hidden = !p;
-  const mio = miTurno(), q = conAlgo().length, t = s.jugadores[s.turno];
+  const mio = miTurno() && !viendo, q = conAlgo().length, t = s.jugadores[s.turno];
   $('#fin').hidden = !mio; $('#sig').hidden = !mio || !q; $('#sig-t').textContent = `Siguiente (${q})`;
   $('#fin').classList.toggle('listo', mio && !q);
+  if (viendo) { pon($('#cartel'), `Juega <b style="color:${col(viendo.j)}">${h(viendo.nombre)}</b> <button type="button" class="bt mini" data-do="saltar">Saltar ⏭</button>`); $('#cartel').hidden = false; return; }
   pon($('#cartel'), s.fin ? `Ha ganado <b>${h(s.jugadores[s.fin.ganador].nombre)}</b>` : mio ? '' : `Turno de <b style="color:${col(s.turno)}">${h(t.nombre)}</b>${s.yo >= 0 ? '. Te avisaré cuando te toque.' : ''}`);
   $('#cartel').hidden = !s.fin && mio;
   document.title = (mio ? '● Te toca · ' : '') + P.nombre + ' · Kofutopia';
 }
 
+const faltan = coste => { const p = yoJ(), f = Object.entries(coste).filter(([k, v]) => p.rec[k] < v).map(([k, v]) => (v - p.rec[k]) + R.RECURSOS[k].e).join(' '); return f ? `Te faltan ${f}` : ''; };
 const boton = (a, txt, sub, des, cls = '') => `<button type="button" class="acc ${cls}" data-a='${h(JSON.stringify(a))}' ${des ? 'disabled' : ''}><b>${txt}</b>${sub ? `<span>${sub}</span>` : ''}</button>`;
 function ficha() {
+  avisos();
   const el = $('#ficha');
   if (!sel) { el.hidden = true; return; }
   const c = R.cas(s, sel.x, sel.y), mio = miTurno(), p = s.yo >= 0 ? yoJ() : null, llega = coste => !!p && R.llega(p, coste);
   if (!c) { el.hidden = false; pon(el, cierre() + '<h3>Sin explorar</h3><p>Acerca una tropa para ver qué hay.</p>'); return asomar(); }
   const u = R.unidadEn(s, sel.x, sel.y), ci = c.ci && R.ciudadEn(s, sel.x, sel.y);
   let t = cierre();
+  if (s.yo >= 0 && !mio && !s.fin) t += '<p class="pista">⏳ No es tu turno: ahora solo puedes mirar.</p>';
   if (u && (selU === u.id || u.j !== s.yo)) {
     const U = R.UNIDADES[u.tipo], f = R.fuerza(s, u), suya = u.j === s.yo;
     t += `<h3><i class="punto" style="background:${col(u.j)}"></i>${U.e} ${U.n}${u.vet ? ' veterano' : ''}${u.mar ? ' (embarcado)' : ''} <small>de ${h(s.jugadores[u.j].nombre)}</small></h3>
@@ -240,7 +299,7 @@ function ficha() {
       if (u.tipo === 'aldeano') b.push(boton({ t: 'acampar', u: u.id }, '⛺ Campamento', R.puedeAcampar(s, u) ? `${cuesta(R.OBRAS.campamento.coste)} · amplía tu territorio` : 'En tierra libre junto a tu territorio', !R.puedeAcampar(s, u) || !llega(R.OBRAS.campamento.coste)));
       if (U.funda) b.push(boton({ t: 'fundar', u: u.id }, '🏠 Fundar ciudad', R.puedeFundar(s, u) ? 'Aquí mismo' : u.atq ? 'El turno que viene' : 'Lejos de otras ciudades', !R.puedeFundar(s, u), 'pri'));
       if (f.cura) b.push(boton({ t: 'curar', u: u.id }, '✨ Curar', 'A los de al lado', !R.puedeCurar(s, u)));
-      t += `<p class="pista">${ir.size || blancos.length ? 'Toca un punto blanco para mover' + (blancos.length ? ' o un aro rojo para atacar.' : '.') : 'No puede hacer más este turno.'}</p>${b.length ? `<div class="accs">${b.join('')}</div>` : ''}`;
+      t += `<p class="pista">${ir.size || blancos.length ? 'Toca un punto blanco para mover' + (blancos.length ? ' o un aro rojo para atacar.' : '.') : (u.tipo === 'aldeano' && R.puedeAcampar(s, u) ? 'Ya se ha movido. Aún puede montar un campamento.' : u.tipo === 'aldeano' ? 'Ya se ha movido este turno. Trabajará donde está.' : 'No puede hacer más este turno.')}</p>${b.length ? `<div class="accs">${b.join('')}</div>` : ''}`;
     }
     if (suya) t += `<p class="enlaces">${ci || c.o === s.yo ? `<button type="button" class="enlace" data-do="alterna">Ver ${ci ? 'la ciudad' : 'la casilla'}</button>` : ''}${mio ? `<button type="button" class="enlace gris" data-disolver="${u.id}">Licenciar tropa</button>` : ''}</p>`;
   } else if (ci) {
@@ -251,15 +310,15 @@ function ficha() {
     if (mia && ci.elegir) t += `<p class="pista">¡Ha crecido! Elige una mejora:</p><div class="accs">${R.mejoras(ci).map(m => boton({ t: 'mejora', c: ci.id, que: m }, R.MEJORAS[m].n, R.MEJORAS[m].da, !mio, 'pri')).join('')}</div>`;
     if (mia) {
       const lleno = R.tropas(s, ci) >= R.cupo(s, ci), llenoC = R.civiles(s, ci) >= R.cupoCivil(ci), pc = R.precioCrecer(ci);
-      if (ci.nivel < 8) t += `<div class="accs">${boton({ t: 'crecer', c: ci.id }, `🏘️ Ampliar a nivel ${ci.nivel + 1}`, `${cuesta(pc)} · más oro, tropas y una mejora`, !mio || !llega(pc), 'pri ancha')}</div>`;
-      t += `<p class="pista">${u ? 'Para entrenar, saca antes la tropa que hay dentro.' : lleno && llenoC ? 'No puede mantener más gente hasta que crezca.' : 'Entrenar:'}</p><div class="accs">${R.reclutables(s, s.yo).sort((m, n) => !!(m.falta || m.edad) - !!(n.falta || n.edad)).map(r => { const U = R.UNIDADES[r.tipo]; return boton({ t: 'entrenar', c: ci.id, tipo: r.tipo }, `${U.e} ${U.n}`, r.falta ? `🔒 ${R.TECS[r.falta].n}` : r.edad ? `🔒 Edad de ${R.EDADES[r.edad].n}` : `${cuesta(r.coste)} · ⚔️${U.atq} 🛡️${U.def} 👣${U.mov}`, !mio || !!r.falta || !!r.edad || !!u || (U.civil ? llenoC : lleno) || !llega(r.coste)); }).join('')}</div>`;
+      if (ci.nivel < 8) t += `<div class="accs">${boton({ t: 'crecer', c: ci.id }, `🏘️ Ampliar a nivel ${ci.nivel + 1}`, faltan(pc) || `${cuesta(pc)} · más oro, tropas y una mejora`, !mio || !llega(pc), 'pri ancha')}</div>`;
+      t += `<p class="pista">${u ? 'Para entrenar, saca antes la tropa que hay dentro.' : lleno && llenoC ? 'No puede mantener más gente hasta que crezca.' : 'Entrenar:'}</p><div class="accs">${R.reclutables(s, s.yo).sort((m, n) => !!(m.falta || m.edad) - !!(n.falta || n.edad)).map(r => { const U = R.UNIDADES[r.tipo]; return boton({ t: 'entrenar', c: ci.id, tipo: r.tipo }, `${U.e} ${U.n}`, r.falta ? `🔒 ${R.TECS[r.falta].n}` : r.edad ? `🔒 Edad de ${R.EDADES[r.edad].n}` : (mio && !u && faltan(r.coste)) || `${cuesta(r.coste)} · ⚔️${U.atq} 🛡️${U.def} 👣${U.mov}`, !mio || !!r.falta || !!r.edad || !!u || (U.civil ? llenoC : lleno) || !llega(r.coste)); }).join('')}</div>`;
     }
   } else {
     t += `<h3>${c.e ? R.OBRAS[c.e].e + ' ' + R.OBRAS[c.e].n + ' · ' : ''}${TERRENO[c.t]}${c.r ? ' con ' + RECURSO[c.r] : ''}${c.ru ? ' · ruinas' : ''}${c.rq ? ' · reliquia' : ''}${c.c ? ' · camino' : ''}</h3>`;
     if (c.e) t += `<p>${R.OBRAS[c.e].da}.${c.o != null && c.o !== s.yo ? ` De ${h(s.jugadores[c.o].nombre)}: se puede saquear.` : ''}</p>`;
     if (c.rq) t += '<p>Quien la recoja con una tropa gana 1🪙 cada turno.</p>';
     const o = s.yo >= 0 ? R.obras(s, s.yo, sel.x, sel.y).filter(q => !(q.falta && ['camino', 'torre', 'mercado', 'cuartel', 'molino', 'templo', 'maravilla'].includes(q.que))) : [];
-    if (o.length) t += `<div class="accs">${o.map(q => { const O = R.OBRAS[q.que]; return boton({ t: 'obra', que: q.que, x: sel.x, y: sel.y }, `${O.e} ${O.n}`, q.falta ? `🔒 ${R.TECS[q.falta].n}` : `${cuesta(q.coste)} · ${O.da}`, !mio || !!q.falta || !llega(q.coste), 'pri'); }).join('')}</div>`;
+    if (o.length) t += `<div class="accs">${o.map(q => { const O = R.OBRAS[q.que]; return boton({ t: 'obra', que: q.que, x: sel.x, y: sel.y }, `${O.e} ${O.n}`, q.falta ? `🔒 ${R.TECS[q.falta].n}` : (mio && faltan(q.coste)) || `${cuesta(q.coste)} · ${O.da}`, !mio || !!q.falta || !llega(q.coste), 'pri'); }).join('')}</div>`;
     else if (!c.e) t += `<p>${c.o === s.yo ? 'Aquí no hay nada que hacer ahora.' : c.o != null ? `Territorio de ${h(s.jugadores[c.o].nombre)}.` : 'Fuera de tu territorio.'}</p>`;
   }
   el.hidden = false; pon(el, t); asomar();
@@ -291,12 +350,15 @@ async function accion(a) {
   if (ocupado) return;
   ocupado = true;
   try {
-    const antes = s, r = await enviar(`/${J}/partida/${P.id}/accion`, { a });
-    if (a.t === 'fin') { sel = null; selU = null; }
-    poner(r.v, antes);
-  } catch (e) { aviso(e.message, true); }
-  ocupado = false;
-  if (pendiente) { pendiente = false; recargar(); }
+    const antes = s; let r;
+    try { r = await enviar(`/${J}/partida/${P.id}/accion`, { a }); } catch (e) { aviso(e.message, true); return; }
+    const fin = a.t === 'fin';
+    if (fin) { sel = null; selU = null; ficha(); if (!r.v.fin) await anunciar('Turno terminado', '', 600); }
+    let previo = antes;
+    if (r.pasos?.length) { await repasar(r.pasos, antes); previo = s; }
+    poner(r.v, previo, false, fin);
+  } catch (e) { console.error(e); aviso('Algo ha fallado al pintar. Recarga la página.', true); }
+  finally { ocupado = false; if (pendiente) { pendiente = false; recargar(); } }
 }
 async function recargar() {
   if (ocupado) { pendiente = true; return; }
@@ -327,7 +389,7 @@ function dibujar() {
   pedido = false;
   if (!s || juego.hidden) return;
   cam.x = Math.min(s.n, Math.max(0, cam.x)); cam.y = Math.min(s.n, Math.max(0, cam.y));
-  if (T3) return T3.pinta({ id: P.id, s, cam, sel, ir, blancos, efectos, miTurno: miTurno(), marcas });
+  if (T3) return T3.pinta({ id: P.id, s, cam, sel, ir, blancos, efectos, miTurno: miTurno(), marcas, activas });
   plano();
 }
 /** El mapa en plano, para aparatos sin 3D. */
@@ -393,7 +455,7 @@ lienzo.addEventListener('pointermove', e => {
   if (!dedos.has(e.pointerId) || !gesto) return;
   dedos.set(e.pointerId, { x: e.clientX, y: e.clientY });
   const v = [...dedos.values()];
-  if (v.length >= 2 && gesto.dos) cam.z = Math.min(2.2, Math.max(.35, gesto.z * Math.hypot(v[0].x - v[1].x, v[0].y - v[1].y) / gesto.dos));
+  if (v.length >= 2 && gesto.dos) acercar(Math.min(2.2, Math.max(.35, gesto.z * Math.hypot(v[0].x - v[1].x, v[0].y - v[1].y) / gesto.dos)), (v[0].x + v[1].x) / 2, (v[0].y + v[1].y) / 2);
   else if (v.length === 1 && !gesto.dos) {
     const dx = e.clientX - gesto.x, dy = e.clientY - gesto.y;
     if (Math.hypot(dx, dy) > 8) gesto.movido = true;
@@ -405,10 +467,17 @@ const suelta = e => {
   if (!dedos.has(e.pointerId)) return;
   dedos.delete(e.pointerId);
   if (!dedos.size) { if (gesto && !gesto.movido && e.type === 'pointerup') toque(...casillaEn(e)); gesto = null; }
-  else if (gesto) gesto = { dos: 0, movido: true, x: 0, y: 0, cx: cam.x, cy: cam.y }; // queda un dedo tras pellizcar: no cuenta como toque
+  else if (gesto) { const q = [...dedos.values()][0]; gesto = { dos: 0, movido: true, x: q.x, y: q.y, cx: cam.x, cy: cam.y }; } // queda un dedo tras pellizcar: no cuenta como toque
 };
 lienzo.addEventListener('pointerup', suelta); lienzo.addEventListener('pointercancel', suelta);
-lienzo.addEventListener('wheel', e => { e.preventDefault(); cam.z = Math.min(2.2, Math.max(.35, cam.z * (e.deltaY < 0 ? 1.12 : .89))); pintar(); }, { passive: false });
+/** Cambia el zoom dejando quieto lo que hay bajo ese punto de la pantalla. */
+function acercar(z, px, py) {
+  const b = lienzo.getBoundingClientRect(), dx = px - b.left - b.width / 2, dy = py - b.top - b.height / 2, A = escala();
+  cam.z = z; const B = escala();
+  cam.x += dx / A.x - dx / B.x; cam.y += dy / A.y - dy / B.y;
+}
+lienzo.addEventListener('wheel', e => { e.preventDefault(); acercar(Math.min(2.2, Math.max(.35, cam.z * (e.deltaY < 0 ? 1.12 : .89))), e.clientX, e.clientY); pintar(); }, { passive: false });
+for (const g of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(g, e => e.preventDefault()); // que iOS no amplíe la página entera
 addEventListener('resize', pintar);
 
 /* ---------- pulsaciones ---------- */
@@ -418,6 +487,7 @@ document.addEventListener('click', async e => {
   if ((b = q('[data-ir]'))) { e.preventDefault(); abierto?.d.close(); return navegar(b.dataset.ir); }
   if ((b = q('[data-a]'))) return accion(JSON.parse(b.dataset.a));
   if ((b = q('[data-do]'))) return conBoton(b, () => acciones[b.dataset.do]());
+  if ((b = q('[data-tarea]'))) return tareas[+b.dataset.tarea]?.ir();
   if ((b = q('[data-trato]'))) { trato[b.dataset.trato] = b.dataset.trato === 'quien' ? +b.dataset.valor : b.dataset.valor; if (abierto) $('.hoja', abierto.d).innerHTML = abierto.pinta(); return; }
   if ((b = q('[data-disolver]'))) { if (await confirmar('Licenciar tropa', 'Desaparece para siempre y no devuelve nada.', 'Licenciar')) accion({ t: 'disolver', u: +b.dataset.disolver }); return; }
   if ((b = q('[data-op]'))) { nuevaP[b.dataset.op] = isNaN(+b.dataset.valor) ? b.dataset.valor : +b.dataset.valor; if (nuevaP.modo !== 'puntos') nuevaP.limite = 0; else if (![30, 45, 60].includes(nuevaP.limite)) nuevaP.limite = 45; return pintarNueva(); }

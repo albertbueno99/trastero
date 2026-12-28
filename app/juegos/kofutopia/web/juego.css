@@ -141,3 +141,25 @@ button:disabled { opacity: .45; cursor: default; }
 .trato { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
 .trato .ops { flex: 1; margin: 0; }
 .ops.chicas .op { min-height: 42px; font-size: 19px; padding: 0; }
+
+/* de quién es el turno y qué queda por hacer */
+.anuncio { position: absolute; left: 50%; top: 38%; transform: translate(-50%, -50%) scale(.8); display: grid; gap: 4px; justify-items: center; text-align: center; min-width: 220px; max-width: calc(100% - 32px); padding: 16px 26px; border-radius: 18px; background: rgba(27, 19, 13, .93); border: 2px solid var(--borde); box-shadow: 0 12px 40px rgba(0, 0, 0, .5); opacity: 0; pointer-events: none; transition: opacity .2s, transform .25s cubic-bezier(.2, 1.4, .4, 1); z-index: 6; }
+.anuncio.ver { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+.anuncio b { font-size: 26px; letter-spacing: .01em; }
+.anuncio span { font-size: 15px; color: var(--suave); }
+.anuncio small { font-size: 13px; color: var(--tinta); }
+.anuncio.mio { border-color: var(--oro); }
+.anuncio.mio b { color: var(--oro); }
+.avisos { position: absolute; left: 0; right: 0; bottom: 8px; display: flex; gap: 8px; padding: 0 10px; overflow-x: auto; scrollbar-width: none; z-index: 3; }
+.avisos::-webkit-scrollbar { display: none; }
+.chip { flex: none; min-height: 40px; padding: 8px 14px; border-radius: 99px; border: 1px solid var(--oro); background: rgba(42, 30, 21, .95); color: var(--tinta); font: inherit; font-size: 14.5px; font-weight: 600; white-space: nowrap; box-shadow: 0 4px 14px rgba(0, 0, 0, .35); }
+.chip.hecho { border-color: #5f9e5f; color: #a8e0a8; display: flex; align-items: center; }
+.cartel .bt.mini { margin-left: 8px; }
+@media (prefers-reduced-motion: reduce) { .anuncio { transition: opacity .2s; transform: translate(-50%, -50%); } }
+
+/* muestra de cada tribu */
+.tribus { grid-template-columns: repeat(auto-fill, minmax(158px, 1fr)); }
+.tribu canvas { width: 100%; height: auto; aspect-ratio: 4 / 3; border-radius: 10px; background: radial-gradient(circle at 50% 70%, color-mix(in srgb, var(--c) 30%, #3a2a1d), #241a12); margin-bottom: 6px; }
+.tribu b { font-size: 16px; }
+.tribu small { font-size: 12px; color: var(--oro); margin-top: 2px; }
+.tribu:disabled { opacity: .4; }
