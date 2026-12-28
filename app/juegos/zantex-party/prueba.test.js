@@ -24,7 +24,7 @@ test('un concurso se edita por piezas y solo lo toca su autor', () => {
   haz(1, u + '/tamano', { p: 0, categorias: 2, filas: 2 }); haz(1, u + '/fila', { p: 0, f: 1, valor: 250 }); haz(1, u + '/categoria', { p: 0, c: 0, nombre: 'Banderas' });
   haz(1, u + '/casilla', { p: 0, c: 0, f: 0, valor: 50, texto: 'P', respuesta: 'R' });
   haz(1, u + '/tamano', { p: 0, categorias: 3, filas: 3 }); const c = ve(1, u).pruebas[0].categorias;
-  assert.deepEqual(c[0].casillas[0], { valor: 50, texto: 'P', respuesta: 'R', imagen: null, video: null }); assert.deepEqual(c[2].casillas.map(x => x.valor), [50, 250, 450]);
+  assert.deepEqual(c[0].casillas[0], { valor: 50, texto: 'P', respuesta: 'R', imagen: null, video: null, comodin: null }); assert.deepEqual(c[2].casillas.map(x => x.valor), [50, 250, 450]);
   for (const d of [{ c: 9, f: 0, valor: 1 }, { c: 0, f: 0, valor: -1 }, { c: 0, f: 0, valor: 1.5 }, { c: 0, f: 0, valor: 1, imagen: 99 }]) falla(400, () => haz(1, u + '/casilla', { p: 0, ...d }));
   falla(400, () => haz(1, u + '/tamano', { p: 0, categorias: 9, filas: 1 }));
 });
@@ -146,12 +146,29 @@ test('pulsadores que se abren solos al salir la pista', () => {
 test('fragmentos de YouTube: se guardan inicio y fin, y nadie sabe qué vídeo es hasta que se pone', () => {
   haz(1, '/reiniciar'); id = haz(1, '/concursos', {}).id; const u = `/concurso/${id}`, video = { id: 'dQw4w9WgXcQ', de: 43, a: 58, tapado: true }, pon = (v, mas) => haz(1, u + '/casilla', { p: 0, c: 0, f: 0, valor: 100, respuesta: 'R', video: v, ...mas });
   for (const v of [{ ...video, id: 'x' }, { ...video, id: '"><script>a' }, { ...video, a: 43 }, { ...video, de: -1 }, { ...video, de: 1.5 }, 'hola', { id: video.id }]) falla(400, () => pon(v));
-  pon(video, { imagen: 9999 }); assert.deepEqual(ve(1, u).pruebas[0].categorias[0].casillas[0], { valor: 100, respuesta: 'R', texto: '', imagen: null, video });
+  pon(video, { imagen: 9999 }); assert.deepEqual(ve(1, u).pruebas[0].categorias[0].casillas[0], { valor: 100, respuesta: 'R', texto: '', imagen: null, video, comodin: null });
   const p = haz(1, u + '/prueba/nueva', { tipo: 'pregunta' }).p; haz(1, u + '/prueba/modo', { p, presenta: true }); haz(1, u + '/lamina/nueva', { p, video: { ...video, tapado: 1 } }); haz(1, u + '/lamina/nueva', { p, texto: 'dos' });
   haz(1, '/preparar', { concurso: id }); haz(1, '/elegir', { n: 0 }); assert.deepEqual(ve(2).pista.video, { n: 0, largo: 15, tapado: true }); assert.deepEqual(ve(1).pista.video, { n: 0, largo: 15, ...video });
   falla(403, () => haz(2, '/video', { va: true })); haz(1, '/video', { va: true }); const n = ve(2).pista.video.n; assert.ok(n > 0); assert.equal(ve(2).pista.video.id, video.id); haz(1, '/video', { va: true }); assert.ok(ve(2).pista.video.n > n, 'se puede repetir');
   haz(1, '/abrir'); assert.ok(ve(2).pista.video.n, 'abrir pulsadores no lo corta'); haz(2, '/pulsar'); assert.equal(ve(2).pista.video.n, 0, 'pulsar sí'); falla(409, () => haz(1, '/video', { va: true })); haz(1, '/juzgar', { bien: true }); haz(1, '/video', { va: true }); haz(1, '/volver'); assert.equal(ve(2).pista, null);
   haz(1, '/siguiente'); assert.deepEqual(ve(2).pista.video, { n: 0, largo: 15, tapado: true }); haz(1, '/video', { va: true }); haz(1, '/lamina', { n: 1 }); assert.equal(ve(2).pista.video, null); falla(400, () => haz(1, '/video', { va: true })); haz(1, '/lamina', { n: 0 }); assert.equal(ve(2).pista.video.id, undefined);
+});
+test('comodines: escondidos hasta que se abren, doble, apuesta, robar y restar', () => {
+  con = [1, 2, 3]; haz(1, '/reiniciar'); haz(3, '/unirse'); id = haz(1, '/concursos', {}).id; const u = `/concurso/${id}`, abre = n => { haz(1, '/elegir', { n }); assert.equal(ve(2).fase, 'comodin'); assert.equal(ve(1).pista, null); };
+  const acierta = j => { haz(1, '/comodin'); haz(1, '/abrir'); haz(j, '/pulsar'); haz(1, '/juzgar', { bien: true }); };
+  haz(1, u + '/tamano', { p: 0, categorias: 1, filas: 6 }); falla(400, () => haz(1, u + '/casilla', { p: 0, c: 0, f: 0, valor: 1, comodin: 'x' }));
+  for (const [f, comodin] of ['doble', 'apuesta', 'robar', 'restar', 'apuesta', 'robar'].entries()) haz(1, u + '/casilla', { p: 0, c: 0, f, valor: 100, texto: 't', respuesta: 'R', comodin });
+  haz(1, '/ajustes'.replace(/^/, u), { restar: false }); haz(1, '/preparar', { concurso: id }); assert.ok(!/doble|robar|comodin":"/.test(JSON.stringify([ve(1), ve(2)])), 'ni el host sabe dónde están');
+  abre(0); assert.equal(ve(2).comodin.tipo, 'doble'); falla(403, () => haz(2, '/comodin')); acierta(2); assert.deepEqual(puntos(), { Ana: 200, Zoe: 0 }); assert.equal(ve(2).fase, 'resuelta'); haz(1, '/volver'); assert.equal(ve(2).comodin, null);
+  abre(1); falla(400, () => haz(1, '/comodin', { a: 9 })); haz(1, '/comodin', { a: 3 }); haz(1, '/comodin'); assert.equal(ve(1).fase, 'comodin'); haz(1, '/comodin', { a: 3 }); assert.equal(ve(3).comodin.tope, 100); assert.equal('tope' in ve(2).comodin, false);
+  falla(403, () => haz(2, '/apostar', { cuanto: 5 })); falla(400, () => haz(3, '/apostar', { cuanto: 101 })); haz(3, '/apostar', { cuanto: 80 }); let v = ve(2); assert.equal(v.fase, 'turno'); assert.equal(v.turno, 3); assert.equal(v.pista.valor, 80); assert.equal(v.pista.respuesta, undefined);
+  arrancar(); haz(1, '/juzgar', { bien: false }); assert.equal(ve(2).fase, 'resuelta', 'juega solo quien apuesta'); assert.deepEqual(puntos(), { Ana: 200, Zoe: -80 }, 'lo apostado se pierde aunque fallar no reste'); haz(1, '/volver');
+  abre(2); acierta(3); v = ve(2); assert.equal(v.fase, 'blanco'); assert.equal(v.pista.respuesta, 'R'); assert.deepEqual(v.comodin.blancos, [{ id: 2, n: 100 }]); falla(403, () => haz(2, '/blanco', { a: 3 })); falla(400, () => haz(3, '/blanco', { a: 3 }));
+  haz(3, '/blanco', { a: 2 }); assert.deepEqual(puntos(), { Ana: 100, Zoe: 120 }); assert.deepEqual(ve(2).comodin.golpe, { a: 2, n: 100 }); haz(1, '/deshacer'); assert.deepEqual(puntos(), { Ana: 200, Zoe: 20 }); haz(1, '/puntos', { a: 2, cuanto: -200 }); haz(1, '/volver');
+  abre(3); acierta(3); haz(1, '/blanco', { a: 2 }); assert.deepEqual(puntos(), { Ana: -100, Zoe: 120 }, 'restar deja en negativo'); haz(1, '/volver');
+  abre(5); acierta(3); assert.equal(ve(1).fase, 'resuelta', 'no se roba a quien no tiene'); haz(1, '/volver');
+  abre(4); haz(1, '/comodin', { a: 3 }); haz(3, '/salir'); assert.equal(ve(1).fase, 'comodin'); haz(1, '/comodin', { a: 2 }); haz(2, '/apostar', { cuanto: 0 }); haz(1, '/juzgar', { bien: true }); assert.deepEqual(puntos(), { Ana: -100 }); haz(1, '/volver'); assert.equal(ve(1).fase, 'fin');
+  haz(1, '/reiniciar'); haz(2, '/salir'); haz(1, '/preparar', { concurso: id }); haz(1, '/elegir', { n: 1 }); assert.equal(ve(1).fase, 'leyendo', 'sin nadie jugando no hay comodín que valga'); assert.ok(ve(1).pista); haz(2, '/unirse');
 });
 test('una partida guardada con la versión anterior se puede seguir', () => {
   const categorias = [{ nombre: 'A', casillas: [{ valor: 100, texto: 'x', respuesta: 'y', imagen: null }] }];

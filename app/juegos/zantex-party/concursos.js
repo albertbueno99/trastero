@@ -4,6 +4,7 @@
    no salen en el orden: las lanza el host cuando quiere.
    Una pista o una diapositiva puede llevar una imagen o un fragmento de un vídeo de YouTube: { id, de, a, tapado }, en segundos;
    tapado: solo se oye hasta que se resuelve.
+   Una casilla de un tablero puede esconder un comodín (COMODINES), que nadie ve hasta que se abre.
    Se guarda por piezas (una casilla, una categoría...) porque el sitio no deja mandar más de 20 KB de una vez;
    por lo mismo, las imágenes llegan en trozos de texto en base64. */
 const MAX = { lado: 8, texto: 400, respuesta: 150, categoria: 40, nombre: 60, valor: 100000, concursos: 50, pruebas: 12, laminas: 20, trozo: 19000, imagen: 2.8e6, porPersona: 60e6 };
@@ -11,18 +12,19 @@ const TIPOS = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
 const HORA = 36e5;
 export const TITULO = { tablero: 'Tablero', pregunta: 'Pregunta extra', final: 'Final' };
 const MODOS = ['pulsador', 'escrito', 'apuesta', 'libre'];
+const COMODINES = ['doble', 'apuesta', 'robar', 'restar'];
 
 const casilla = (valor, texto = '', respuesta = '') => ({ valor, texto, respuesta, imagen: null, video: null });
 const lamina = texto => ({ texto, imagen: null, video: null });
 /** Pone lo que falta en las pruebas guardadas antes de que hubiera modos y presentaciones.
     directo: los pulsadores se abren solos al salir la pista; en un tablero vale para todas sus casillas. */
-export function completar(p) { p.directo = !!p.directo; for (const x of pistas(p).flatMap(x => [x, ...(x.laminas || [])])) x.video ??= null; return p.tipo === 'tablero' ? p : Object.assign(p, { modo: p.modo || (p.tipo === 'final' ? 'apuesta' : 'pulsador'), presenta: !!p.presenta, laminas: p.laminas || [], reserva: !!p.reserva }); }
-const deEjemplo = (nombre, ...ps) => ({ nombre, casillas: ps.map(([t, r], i) => casilla((i + 1) * 100, t, r)) });
+export function completar(p) { p.directo = !!p.directo; for (const x of pistas(p).flatMap(x => [x, ...(x.laminas || [])])) x.video ??= null; if (p.tipo === 'tablero') for (const x of pistas(p)) x.comodin ??= null; return p.tipo === 'tablero' ? p : Object.assign(p, { modo: p.modo || (p.tipo === 'final' ? 'apuesta' : 'pulsador'), presenta: !!p.presenta, laminas: p.laminas || [], reserva: !!p.reserva }); }
+const deEjemplo = (nombre, ...ps) => ({ nombre, casillas: ps.map(([t, r, comodin = null], i) => ({ ...casilla((i + 1) * 100, t, r), comodin })) });
 const EJEMPLO = { id: 0, autor: null, nombre: 'Concurso de ejemplo', compartido: 1, datos: { restar: true, pruebas: [{ tipo: 'tablero', nombre: '', categorias: [
-  deEjemplo('Cine', ['Película de Pixar en la que los juguetes cobran vida cuando nadie los mira.', 'Toy Story'], ['Dirigió «Volver», «Todo sobre mi madre» y «Dolor y gloria».', 'Pedro Almodóvar'], ['Película surcoreana que en 2020 ganó el Óscar a la mejor película.', 'Parásitos']),
-  deEjemplo('Videojuegos', ['Personaje de Nintendo con gorra roja que apareció por primera vez en «Donkey Kong».', 'Mario'], ['Juego de encajar piezas que caen, creado por Alekséi Pázhitnov en 1984.', 'Tetris'], ['Reino en el que transcurren muchos de los juegos de «The Legend of Zelda».', 'Hyrule']),
-  deEjemplo('Geografía', ['Río que pasa por Zaragoza y desemboca en el Mediterráneo.', 'El Ebro'], ['Capital de Australia.', 'Canberra'], ['El lago más profundo del mundo.', 'El Baikal']),
-  deEjemplo('Música', ['Grupo de Liverpool formado por John, Paul, George y Ringo.', 'The Beatles'], ['Cantante de «Malamente» y «Despechá».', 'Rosalía'], ['Compositor de «Las cuatro estaciones».', 'Antonio Vivaldi'])
+  deEjemplo('Cine', ['Película de Pixar en la que los juguetes cobran vida cuando nadie los mira.', 'Toy Story'], ['Dirigió «Volver», «Todo sobre mi madre» y «Dolor y gloria».', 'Pedro Almodóvar', 'restar'], ['Película surcoreana que en 2020 ganó el Óscar a la mejor película.', 'Parásitos']),
+  deEjemplo('Videojuegos', ['Personaje de Nintendo con gorra roja que apareció por primera vez en «Donkey Kong».', 'Mario'], ['Juego de encajar piezas que caen, creado por Alekséi Pázhitnov en 1984.', 'Tetris'], ['Reino en el que transcurren muchos de los juegos de «The Legend of Zelda».', 'Hyrule', 'doble']),
+  deEjemplo('Geografía', ['Río que pasa por Zaragoza y desemboca en el Mediterráneo.', 'El Ebro'], ['Capital de Australia.', 'Canberra', 'apuesta'], ['El lago más profundo del mundo.', 'El Baikal']),
+  deEjemplo('Música', ['Grupo de Liverpool formado por John, Paul, George y Ringo.', 'The Beatles'], ['Cantante de «Malamente» y «Despechá».', 'Rosalía'], ['Compositor de «Las cuatro estaciones».', 'Antonio Vivaldi', 'robar'])
 ] }, { tipo: 'pregunta', nombre: 'Adivina la película', ...casilla(500, '', 'Forrest Gump'), presenta: true, laminas: ['Se estrenó en 1994.', 'El protagonista cruza Estados Unidos corriendo.', 'Cuenta su vida sentado en un banco, con una caja de bombones.'].map(lamina) },
   { tipo: 'final', nombre: 'Ciencia', ...casilla(300, 'Elemento químico cuyo símbolo es la W.', 'El wolframio, también llamado tungsteno') },
   { tipo: 'pregunta', nombre: 'Desempate', ...casilla(200, 'Número de teclas de un piano.', '88'), modo: 'escrito', reserva: true }].map(completar) } };
@@ -144,13 +146,14 @@ export function abrirConcursos({ ruta, bd, usuario, Fallo, enUso, seVe }) {
     const valores = cs[0].casillas.map(x => x.valor);
     while (valores.length < f) { const [a, b = 0] = valores.slice(-2).reverse(); valores.push(Math.min(MAX.valor, a + (a > b ? a - b : 100))); } // sigue la progresión: 200, 400… 600
     cs.length = Math.min(cs.length, n); while (cs.length < n) cs.push({ nombre: '', casillas: [] });
-    for (const k of cs) { k.casillas.length = Math.min(k.casillas.length, f); while (k.casillas.length < f) k.casillas.push(casilla(valores[k.casillas.length])); }
+    for (const k of cs) { k.casillas.length = Math.min(k.casillas.length, f); while (k.casillas.length < f) k.casillas.push({ ...casilla(valores[k.casillas.length]), comodin: null }); }
   });
   tablero('/categoria', (c, d, cs) => { cs[entero(d.c, 0, cs.length - 1, 'La categoría')].nombre = texto(d.nombre, MAX.categoria); });
   tablero('/fila', (c, d, cs) => { const f = entero(d.f, 0, cs[0].casillas.length - 1, 'La fila'), v = entero(d.valor, 0, MAX.valor, 'El valor'); for (const k of cs) k.casillas[f].valor = v; });
   tablero('/casilla', (c, d, cs) => {
     const k = cs[entero(d.c, 0, cs.length - 1, 'La categoría')], f = entero(d.f, 0, k.casillas.length - 1, 'La fila');
-    k.casillas[f] = pista(c, d);
+    const comodin = d.comodin ?? null; if (comodin !== null && !COMODINES.includes(comodin)) throw new Fallo(400, 'Ese comodín no existe.');
+    k.casillas[f] = { ...pista(c, d), comodin };
   });
 
   /* ---------- imágenes ---------- */

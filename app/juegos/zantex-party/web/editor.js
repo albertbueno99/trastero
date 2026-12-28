@@ -1,5 +1,5 @@
 /* El editor de concursos: #concursos es la lista y #concurso-7 edita uno. Cada cambio se guarda al momento.
-   Comparte con juego.js: JUEGO, yo, imagen(), imagenes y avisar(); y con video.js, el reproductor. */
+   Comparte con juego.js: JUEGO, COMODINES, yo, imagen(), imagenes y avisar(); y con video.js, el reproductor. */
 'use strict';
 let ed = null, np = 0; // el concurso que se está editando y cuál de sus pruebas se ve
 const PRUEBAS = { tablero: 'Tablero', pregunta: 'Pregunta extra', final: 'Final' }, MAX_PRUEBAS = 12, MAX_LAMINAS = 20;
@@ -36,7 +36,7 @@ function pintarLista(todos) {
 }
 
 /* ---------- un concurso ---------- */
-const celda = x => `<b>${x.valor}</b><span>${vaciaP(x) ? 'Vacía' : (!x.texto ? '' : x.video ? 'Con vídeo: ' : x.imagen ? 'Con imagen: ' : '') + h(x.texto || (x.video ? x.video.tapado ? 'Solo sonido' : 'Solo vídeo' : 'Solo imagen'))}</span>${!vaciaP(x) && !x.respuesta ? '<small>Falta la respuesta</small>' : ''}`;
+const celda = x => `<b>${x.valor}</b>${x.comodin ? `<small>${COMODINES[x.comodin]}</small>` : ''}<span>${vaciaP(x) ? 'Vacía' : (!x.texto ? '' : x.video ? 'Con vídeo: ' : x.imagen ? 'Con imagen: ' : '') + h(x.texto || (x.video ? x.video.tapado ? 'Solo sonido' : 'Solo vídeo' : 'Solo imagen'))}</span>${!vaciaP(x) && !x.respuesta ? '<small>Falta la respuesta</small>' : ''}`;
 function pintarCeldas() {
   $$('.cel', $('#editor')).forEach(b => { const x = ed.pruebas[np].categorias[b.dataset.c].casillas[b.dataset.f]; b.innerHTML = celda(x); b.classList.toggle('vacia', vaciaP(x)); });
 }
@@ -160,7 +160,8 @@ function abrirPista(titulo, antes, { borrador, siguiente = false, conValor = tru
         <div class="tiempos" hidden>${[['de', 'Empieza'], ['a', 'Acaba']].map(([k, t]) => `<div><label>${t}<input name="${k}" autocomplete="off" value="${b.video ? aTiempo(b.video[k]) : ''}"></label><button type="button" class="sec" data-ahora="${k}">Marcar aquí</button></div>`).join('')}<button type="button" class="sec" data-probar>Ver fragmento</button><label class="marca-op"><input type="checkbox" name="tapado"${b.video?.tapado ? ' checked' : ''}>Solo sonido</label></div></div>
       <div class="fila-b"><button type="button" class="sec" data-imagen>Elegir imagen</button><button type="button" class="sec" data-video>Vídeo de YouTube</button><button type="button" class="leve" data-quitar></button><input type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden></div>
       ${lamina ? '' : `<label>Respuesta<input name="respuesta" maxlength="150" autocomplete="off" value="${h(b.respuesta)}"></label>
-      <label${conValor ? '' : ' hidden'}>Puntos<input name="valor" type="number" inputmode="numeric" min="0" max="100000" step="1" required value="${b.valor}"></label>`}
+      <label${conValor ? '' : ' hidden'}>Puntos<input name="valor" type="number" inputmode="numeric" min="0" max="100000" step="1" required value="${b.valor}"></label>
+      ${conValor ? `<label>Comodín<select name="comodin"><option value="">Ninguno</option>${Object.entries(COMODINES).map(([k, t]) => `<option value="${k}"${k === b.comodin ? ' selected' : ''}>${t}</option>`).join('')}</select></label>` : ''}`}
       <div class="dia-b">${quitar ? '<button type="button" class="leve" data-borrar>Borrar diapositiva</button>' : ''}${siguiente ? '<button type="button" class="sec" data-siguiente>Siguiente casilla</button>' : ''}<button type="submit">Listo</button></div></form>`);
   d.classList.add('ancha');
   const form = $('form', d), archivo = $('[type="file"]', d); let subida = null, sigue = false, borrada = false, conVideo = !!b.video, visor = null, vez = 0;
@@ -214,7 +215,7 @@ function abrirPista(titulo, antes, { borrador, siguiente = false, conValor = tru
     if (b.video && !borrada) alTiempo(); sinVisor();
     if (borrada) { if (ed === concurso) sale(false); return; }
     const nueva = { texto: form.texto.value.trim(), imagen: b.video ? null : b.imagen, video: b.video };
-    if (!lamina) { const v = form.valor.value, valor = Number(v); Object.assign(nueva, { respuesta: form.respuesta.value.trim(), valor: v !== '' && Number.isInteger(valor) && valor >= 0 && valor <= 100000 ? valor : antes.valor }); }
+    if (!lamina) { const v = form.valor.value, valor = Number(v); Object.assign(nueva, { respuesta: form.respuesta.value.trim(), valor: v !== '' && Number.isInteger(valor) && valor >= 0 && valor <= 100000 ? valor : antes.valor }); if (conValor) nueva.comodin = form.comodin.value || null; }
     if (Object.keys(nueva).some(k => JSON.stringify(nueva[k]) !== JSON.stringify(antes[k]))) {
       try { await guardarla(nueva); } catch (x) { avisar('No se ha guardado. ' + x.message, true); if (ed === concurso) abrirPista(titulo, antes, { borrador: nueva, siguiente, conValor, lamina, quitar, guardarla, sale }); return; }
       Object.assign(antes, nueva); if (ed === concurso) $('#guardado').textContent = 'Guardado';
