@@ -1,0 +1,5 @@
+Kofutopia usa material de terceros:
+
+- Modelos 3D de edificios, árboles, montañas y figuras: KayKit (Medieval Hexagon Pack y Adventurers
+  Character Pack), de Kay Lousberg, www.kaylousberg.com. Licencia Creative Commons Zero (CC0).
+- three.js (tres.js), de los autores de three.js. Licencia MIT.

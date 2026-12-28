@@ -75,6 +75,22 @@ La temática cambia en cada partida: el diseño no puede ser solo de videojuegos
   jugador recibe solo lo que ha descubierto. Los avisos son Web Push sin contenido: el
   móvil pregunta al servidor en qué partida toca. En iPhone exigen añadir la web a la
   pantalla de inicio.
+- **Kofutopia 2 (pedido: menos Polytopia, más Age of Empires 2; turnos largos con cosas
+  que gestionar; aspecto de juego de mesa con miniaturas):** cuatro recursos (comida,
+  madera, piedra, oro), cuatro edades, 24 técnicas, 17 edificios, aldeanos que trabajan la
+  casilla donde están o doblan un edificio y montan campamentos, colonos que fundan
+  ciudades, exploradores, comercio y regalos, torres, reliquias, tres mapas y tres formas
+  de ganar. Mapas grandes y partidas más largas (30/45/60 rondas) para que el principio sea
+  expandirse. Las granjas en llano solo valen junto a ciudad, molino o campamento.
+  El tablero es de **hexágonos** y se dibuja en 3D (`web/tablero.js`, three.js como
+  `web/tres.js`); si el aparato no puede, se dibuja plano. Los modelos (edificios, árboles,
+  montes, figuras) son de **KayKit, licencia CC0** (`web/creditos.txt`): se pidió usar un
+  paquete gratuito en vez de formas hechas a mano. Se convierten a `web/modelos.json` y
+  `web/figuras.json` porque el sitio no sirve `.glb`; los tejados azules del paquete se
+  tiñen del color de cada tribu. Las figuras van en pose fija sobre peana del color de la
+  tribu. El paquete de Kenney se descartó: su web pide no descargar con programas.
+  Las tribus se equilibran con partidas entre máquinas (320 partidas: todas entre 22 % y
+  29 % de victorias a cuatro jugadores).
 
 Diseño elegido: **Cartel**, paleta **Uva**. La web está en `app/web/`.
 `disenos/` es la maqueta con las ocho paletas; los otros nueve diseños están en

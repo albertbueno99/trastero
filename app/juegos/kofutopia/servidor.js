@@ -1,9 +1,9 @@
 /* Kofutopia: partidas por turnos. El servidor guarda el estado, aplica las reglas y mueve a las máquinas. */
 import { generateKeyPairSync, createPrivateKey, sign } from 'node:crypto';
-import { crear, aplicar, vista, Regla, TRIBUS } from './web/reglas.js';
+import { crear, aplicar, vista, Regla, TRIBUS, MAPAS, VERSION } from './web/reglas.js';
 import { turnoBot } from './bot.js';
 
-const MODOS = { puntos: [20, 30, 40], conquista: [60] };
+const MODOS = { puntos: [30, 45, 60], conquista: [80], maravilla: [70] };
 const b64 = b => Buffer.from(b).toString('base64url');
 
 export default function ({ ruta, bd, emitir, conectados, Fallo }) {
@@ -43,6 +43,8 @@ export default function ({ ruta, bd, emitir, conectados, Fallo }) {
   ruta('POST', '/aviso/baja', 1, ({ yo, d }) => { bd.haz('DELETE FROM avisos WHERE extremo = ? AND usuario = ?', String(d.extremo || ''), yo.id); return {}; });
 
   /* ---------- partidas ---------- */
+  // las partidas empezadas con reglas anteriores no se pueden seguir: se quitan
+  for (const p of bd.todos("SELECT id, datos FROM partidas WHERE estado != 'sala'")) if (JSON.parse(p.datos).v !== VERSION) bd.haz('DELETE FROM partidas WHERE id = ?', p.id);
   const limpio = (v, n) => String(v ?? '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, n);
   const dame = id => {
     const p = bd.uno('SELECT * FROM partidas WHERE id = ?', id);
@@ -66,7 +68,7 @@ export default function ({ ruta, bd, emitir, conectados, Fallo }) {
   const resumen = (p, yo) => {
     const d = p.datos, sala = p.estado === 'sala', js = sala ? d.plazas : d.jugadores;
     return {
-      id: p.id, nombre: p.nombre, estado: p.estado, creador: p.creador, cambiada: p.cambiada, modo: d.modo, limite: d.limite,
+      id: p.id, nombre: p.nombre, estado: p.estado, creador: p.creador, cambiada: p.cambiada, modo: d.modo, limite: d.limite, mapa: sala ? d.mapa : d.tipo,
       jugadores: js.map(j => ({ u: j.u, nombre: j.nombre, tribu: j.tribu, bot: j.bot ? 1 : 0, vivo: sala ? 1 : j.vivo })),
       dentro: js.some(j => j.u === yo.id && !j.bot), toca: leToca(p) === yo.id,
       ronda: sala ? 0 : d.ronda, turnoDe: sala || d.fin ? null : d.jugadores[d.turno].nombre, ganador: d.fin ? d.jugadores[d.fin.ganador].nombre : null
@@ -83,7 +85,7 @@ export default function ({ ruta, bd, emitir, conectados, Fallo }) {
     const modo = MODOS[d.modo] ? d.modo : 'puntos', limite = MODOS[modo].includes(d.limite) ? d.limite : MODOS[modo].at(-2) ?? MODOS[modo][0];
     if (!TRIBUS[d.tribu]) throw new Fallo(400, 'Elige una tribu.');
     if (bd.uno("SELECT COUNT(*) AS n FROM partidas WHERE creador = ? AND estado != 'fin'", yo.id).n >= 6) throw new Fallo(400, 'Ya tienes muchas partidas abiertas. Termina o borra alguna.');
-    const datos = { modo, limite, tam: [-1, 0, 1].includes(d.tam) ? d.tam : 0, plazas: [{ u: yo.id, nombre: yo.nombre, tribu: d.tribu, bot: 0 }] };
+    const datos = { modo, limite, tam: [-1, 0, 1].includes(d.tam) ? d.tam : 0, mapa: MAPAS[d.mapa] ? d.mapa : 'continente', plazas: [{ u: yo.id, nombre: yo.nombre, tribu: d.tribu, bot: 0 }] };
     const r = bd.haz('INSERT INTO partidas (nombre, estado, creador, creada, cambiada, datos) VALUES (?, ?, ?, ?, ?, ?)', limpio(d.nombre, 40) || `Partida de ${yo.nombre}`, 'sala', yo.id, Date.now(), Date.now(), JSON.stringify(datos));
     emitir({ p: Number(r.lastInsertRowid) });
     return { id: Number(r.lastInsertRowid) };
@@ -129,7 +131,7 @@ export default function ({ ruta, bd, emitir, conectados, Fallo }) {
   ruta('POST', '/partida/:n/empezar', 1, ({ yo }, id) => {
     const p = enSala(id); soloCreador(p, yo);
     if (p.datos.plazas.length < 2) throw new Fallo(400, 'Hace falta al menos otro jugador o una máquina.');
-    try { p.datos = crear({ modo: p.datos.modo, limite: p.datos.limite, tam: p.datos.tam, semilla: (Date.now() ^ (p.id * 2654435761)) | 0 }, p.datos.plazas); }
+    try { p.datos = crear({ modo: p.datos.modo, limite: p.datos.limite, tam: p.datos.tam, mapa: p.datos.mapa, semilla: (Date.now() ^ (p.id * 2654435761)) | 0 }, p.datos.plazas); }
     catch (e) { throw new Fallo(500, e.message); }
     p.estado = 'curso';
     seguir(p, yo.id); return {};
