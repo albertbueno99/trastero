@@ -50,13 +50,14 @@ function pintarConcurso() {
     <section class="prueba" aria-label="${h(tituloDe(p))}">
       <div class="barra"><input class="titulo" data-g="prueba" maxlength="40" value="${h(p.nombre)}" placeholder="${p.tipo === 'final' ? 'Tema de la final' : PRUEBAS[p.tipo]}" aria-label="${p.tipo === 'final' ? 'Tema de la final' : 'Nombre de la prueba'}">
         ${n > 1 ? `<div class="fila-b">${p.reserva ? '' : `<button type="button" class="sec cuadro" data-e="mover" data-mas="-1" aria-label="Mover antes" title="Mover antes"${sitio > 0 ? '' : ' disabled'}>${Dib.atras}</button><button type="button" class="sec cuadro" data-e="mover" data-mas="1" aria-label="Mover después" title="Mover después"${sitio < orden.length - 1 ? '' : ' disabled'}>${Dib.sigue}</button>`}<button type="button" class="leve" data-e="quitar">Borrar prueba</button></div>` : ''}</div>
-      ${p.tipo === 'tablero' ? htmlTablero(p.categorias) : htmlPregunta(p)}</section>`;
+      ${p.tipo === 'tablero' ? htmlTablero(p.categorias, p) : htmlPregunta(p)}</section>`;
   if (p.tipo === 'tablero') pintarCeldas(); else pintarPregunta();
 }
 const selector = (g, texto, ops, v) => `<label class="valor"><span>${texto}</span><select data-g="${g}">${Object.entries(ops).map(([k, t]) => `<option value="${k}"${k === v ? ' selected' : ''}>${t}</option>`).join('')}</select></label>`;
+const abreSolo = p => `<label class="marca-op"><input type="checkbox" data-g="directo"${p.directo ? ' checked' : ''}>Abrir pulsadores al mostrar la pista</label>`;
 const htmlPregunta = p => `<div class="opciones">${selector('presenta', 'Se enseña', { 0: 'Una pista', 1: 'Una presentación' }, p.presenta ? '1' : '0')}${selector('modo', 'Se responde', MODOS, p.modo)}
     ${p.modo === 'libre' ? '' : `<label class="valor"><span>${p.modo === 'apuesta' ? 'Todos pueden apostar al menos' : 'Puntos'}</span><input type="number" inputmode="numeric" min="0" max="100000" data-g="valor" value="${p.valor}"></label>`}
-    ${p.tipo === 'final' ? '' : `<label class="marca-op"><input type="checkbox" data-g="reserva"${p.reserva ? ' checked' : ''}>En reserva</label>`}</div>
+    ${p.modo === 'pulsador' ? abreSolo(p) : ''}${p.tipo === 'final' ? '' : `<label class="marca-op"><input type="checkbox" data-g="reserva"${p.reserva ? ' checked' : ''}>En reserva</label>`}</div>
   ${p.presenta ? `<ol class="laminas"></ol><input type="file" id="varias" accept="image/jpeg,image/png,image/webp,image/gif" multiple hidden>
     <label class="valor contesta"><span>Respuesta</span><input data-g="respuesta" maxlength="150" autocomplete="off" value="${h(p.respuesta)}"></label>` : '<button type="button" class="suelta" data-e="pregunta"></button>'}`;
 function pintarPregunta() {
@@ -90,10 +91,10 @@ function abrirLamina(i) {
     sale() { if (np === p) { pintarLaminas(); $(`.lamina[data-i="${Math.min(i, ls.length - 1)}"]`)?.focus(); } }
   });
 }
-function htmlTablero(cs) {
+function htmlTablero(cs, p) {
   const filas = cs[0].casillas.length;
   const paso = (que, n, texto) => `<div class="paso"><span>${texto}</span><div class="cuenta"><button type="button" class="sec" data-e="tamano" data-que="${que}" data-mas="-1" aria-label="Quitar: ${texto}"${n <= 1 ? ' disabled' : ''}>${Dib.menos}</button><b>${n}</b><button type="button" class="sec" data-e="tamano" data-que="${que}" data-mas="1" aria-label="Añadir: ${texto}"${n >= LADO ? ' disabled' : ''}>${Dib.mas}</button></div></div>`;
-  return `<div class="opciones">${paso('categorias', cs.length, 'Categorías')}${paso('filas', filas, 'Filas')}</div>
+  return `<div class="opciones">${paso('categorias', cs.length, 'Categorías')}${paso('filas', filas, 'Filas')}${abreSolo(p)}</div>
     <div class="desliza"><div class="rejilla" style="--n:${cs.length}"><small>Puntos</small>${cs.map((c, i) => `<input data-g="categoria" data-c="${i}" maxlength="40" placeholder="Categoría ${i + 1}" value="${h(c.nombre)}" aria-label="Nombre de la categoría ${i + 1}">`).join('')}
       ${cs[0].casillas.map((x, f) => `<input type="number" inputmode="numeric" min="0" max="100000" data-g="fila" data-f="${f}" value="${x.valor}" aria-label="Puntos de la fila ${f + 1}">${cs.map((_, c) => `<button type="button" class="cel" data-e="casilla" data-c="${c}" data-f="${f}"></button>`).join('')}`).join('')}</div></div>`;
 }
@@ -231,6 +232,7 @@ $('#editor').addEventListener('change', async ev => {
   else if (g === 'categoria') { const v = i.value.trim(), c = +i.dataset.c; if (await guardar('/categoria', { p, c, nombre: v })) cs[c].nombre = v; }
   else if (g === 'fila') { const f = +i.dataset.f, v = entero; if (await guardar('/fila', { p, f, valor: v })) { for (const c of cs) c.casillas[f].valor = v; pintarCeldas(); } else i.value = cs[0].casillas[f].valor; }
   else if (g === 'prueba') { const v = i.value.trim(); if (await guardar('/prueba/nombre', { p, nombre: v })) { q.nombre = v; const b = $(`[data-e="ver"][data-p="${p}"]`); if (b) b.lastChild.textContent = tituloDe(q); } }
+  else if (g === 'directo') { if (await guardar('/prueba/directo', { p, directo: i.checked })) q.directo = i.checked; else i.checked = q.directo; }
   else if (['modo', 'presenta', 'reserva'].includes(g)) {
     const v = g === 'modo' ? i.value : g === 'presenta' ? i.value === '1' : i.checked;
     if (await guardar('/prueba/modo', { p, [g]: v })) q[g] = v; if (np === p) { pintarConcurso(); $(`[data-g="${g}"]`, $('#editor'))?.focus(); }

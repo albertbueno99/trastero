@@ -137,6 +137,12 @@ test('en reserva: se lanza cuando se quiera y el concurso sigue donde estaba', (
   haz(1, '/aparte', { n: 0 }); haz(1, '/cerrar'); while (ve(1).fase === 'revelar') { haz(1, '/veredicto', { bien: true }); haz(1, '/destapar'); } haz(1, '/volver'); assert.equal(ve(1).fase, 'fin', 'también sirve para desempatar'); assert.deepEqual(puntos(), { Ana: 400, Zoe: 200 });
   const u = `/concurso/${haz(1, '/concurso/0/duplicar').id}`; falla(400, () => haz(1, u + '/prueba/modo', { p: 2, reserva: true })); assert.equal(haz(1, u + '/prueba/nueva', { tipo: 'pregunta' }).p, 2, 'antes de la final aunque haya reserva detrás');
 });
+test('pulsadores que se abren solos al salir la pista', () => {
+  haz(1, '/reiniciar'); id = haz(1, '/concurso/0/duplicar').id; const u = `/concurso/${id}`; assert.deepEqual(ve(1, u).pruebas.map(p => p.directo), [false, false, false, false]);
+  falla(404, () => haz(2, u + '/prueba/directo', { p: 0, directo: true })); for (const p of [0, 1]) haz(1, u + '/prueba/directo', { p, directo: true });
+  haz(1, '/preparar', { concurso: id }); haz(1, '/elegir', { n: 0 }); assert.equal(ve(2).fase, 'abierta'); assert.ok(haz(2, '/pulsar').ok); haz(1, '/juzgar', { bien: true }); haz(1, '/volver');
+  haz(1, '/siguiente'); assert.equal(ve(2).fase, 'abierta'); falla(409, () => haz(1, '/abrir')); haz(1, '/resolver'); haz(1, '/siguiente'); assert.equal(ve(2).fase, 'apuestas', 'la final no cambia');
+});
 test('una partida guardada con la versión anterior se puede seguir', () => {
   const categorias = [{ nombre: 'A', casillas: [{ valor: 100, texto: 'x', respuesta: 'y', imagen: null }] }];
   bd.haz('UPDATE sala SET datos = ? WHERE id = 1', JSON.stringify({ presentador: 1, concurso: { id: 5, nombre: 'V', restar: true, categorias }, puntos: [[2, 70]], hechas: [], fase: 'tablero', pista: null, turno: null, fallado: [], acierto: null, historial: [] }));

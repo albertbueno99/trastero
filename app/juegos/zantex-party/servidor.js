@@ -15,6 +15,7 @@ export default function ({ ruta, bd, emitir, conectados, usuario, Fallo }) {
      escrito:  respuestas → revelar (uno a uno, de menos a más puntos) → resuelta
      apuesta:  apuestas → respuestas → revelar → resuelta
      libre:    libre → resuelta (si hay respuesta que enseñar)
+     Si la prueba es de pulsadores directos, se salta `leyendo`.
      Una pregunta en reserva se juega aparte: en `vuelta` queda guardado dónde estaba el concurso. */
   const nueva = () => ({ presentador: null, concurso: null, prueba: 0, puntos: new Map(), hechas: new Set(), fase: 'eleccion', pista: null, turno: null, fallado: new Set(), acierto: null, historial: [],
     lamina: 0, apuestas: new Map(), respuestas: new Map(), orden: [], veredictos: new Map(), destapado: false, vuelta: null, usadas: new Set() });
@@ -93,10 +94,12 @@ export default function ({ ruta, bd, emitir, conectados, usuario, Fallo }) {
     };
   });
 
+  /** En qué momento sale una pista con pulsador: esperando a que el host abra, o ya abierta. */
+  const alSalir = () => prueba().directo ? 'abierta' : 'leyendo';
   /** Deja lista la prueba que toca, desde el principio. */
   function arrancar() {
     Object.assign(s, vivo(plano(nueva(), DE_PRUEBA)));
-    s.fase = esTablero() ? 'tablero' : { pulsador: 'leyendo', escrito: 'respuestas', apuesta: 'apuestas', libre: 'libre' }[modo()];
+    s.fase = esTablero() ? 'tablero' : { pulsador: alSalir(), escrito: 'respuestas', apuesta: 'apuestas', libre: 'libre' }[modo()];
   }
   /** Empieza la prueba número i, o acaba el concurso si ya no quedan. */
   function empezar(i) {
@@ -148,7 +151,7 @@ export default function ({ ruta, bd, emitir, conectados, usuario, Fallo }) {
     manda(yo); enFase('tablero');
     const x = Number.isInteger(d.n) && d.n >= 0 && casilla(d.n);
     if (!x || !llena(x) || s.hechas.has(d.n)) throw new Fallo(400, 'Esa casilla no se puede abrir.');
-    s.pista = d.n; s.fase = 'leyendo'; s.fallado.clear(); s.turno = s.acierto = null;
+    s.pista = d.n; s.fase = alSalir(); s.fallado.clear(); s.turno = s.acierto = null;
     return cambio();
   });
   ruta('POST', '/abrir', 1, ({ yo }) => { manda(yo); enFase('leyendo'); s.fase = 'abierta'; return cambio(); });

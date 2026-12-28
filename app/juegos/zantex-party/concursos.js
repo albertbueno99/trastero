@@ -12,8 +12,9 @@ const MODOS = ['pulsador', 'escrito', 'apuesta', 'libre'];
 
 const casilla = (valor, texto = '', respuesta = '') => ({ valor, texto, respuesta, imagen: null });
 const lamina = texto => ({ texto, imagen: null });
-/** Pone lo que falta en las pruebas guardadas antes de que hubiera modos y presentaciones. */
-export function completar(p) { return p.tipo === 'tablero' ? p : Object.assign(p, { modo: p.modo || (p.tipo === 'final' ? 'apuesta' : 'pulsador'), presenta: !!p.presenta, laminas: p.laminas || [], reserva: !!p.reserva }); }
+/** Pone lo que falta en las pruebas guardadas antes de que hubiera modos y presentaciones.
+    directo: los pulsadores se abren solos al salir la pista; en un tablero vale para todas sus casillas. */
+export function completar(p) { p.directo = !!p.directo; return p.tipo === 'tablero' ? p : Object.assign(p, { modo: p.modo || (p.tipo === 'final' ? 'apuesta' : 'pulsador'), presenta: !!p.presenta, laminas: p.laminas || [], reserva: !!p.reserva }); }
 const deEjemplo = (nombre, ...ps) => ({ nombre, casillas: ps.map(([t, r], i) => casilla((i + 1) * 100, t, r)) });
 const EJEMPLO = { id: 0, autor: null, nombre: 'Concurso de ejemplo', compartido: 1, datos: { restar: true, pruebas: [{ tipo: 'tablero', nombre: '', categorias: [
   deEjemplo('Cine', ['Película de Pixar en la que los juguetes cobran vida cuando nadie los mira.', 'Toy Story'], ['Dirigió «Volver», «Todo sobre mi madre» y «Dolor y gloria».', 'Pedro Almodóvar'], ['Película surcoreana que en 2020 ganó el Óscar a la mejor película.', 'Parásitos']),
@@ -112,6 +113,7 @@ export function abrirConcursos({ ruta, bd, usuario, Fallo, enUso, seVe }) {
   edita('/prueba/nombre', (c, d) => { laPrueba(c, d).nombre = texto(d.nombre, MAX.categoria); });
   edita('/prueba/mover', (c, d) => { const p = laPrueba(c, d), a = entero(d.a, 0, c.datos.pruebas.length - 1, 'El sitio'); c.datos.pruebas.splice(d.p, 1); c.datos.pruebas.splice(a, 0, p); });
   edita('/prueba/borrar', (c, d) => { laPrueba(c, d); if (c.datos.pruebas.length === 1) throw new Fallo(409, 'El concurso necesita al menos una prueba.'); c.datos.pruebas.splice(d.p, 1); });
+  edita('/prueba/directo', (c, d) => { laPrueba(c, d).directo = !!d.directo; });
   edita('/prueba/modo', (c, d) => {
     const p = laPrueba(c, d, 'pregunta', 'final');
     if ('modo' in d) { if (!MODOS.includes(d.modo)) throw new Fallo(400, 'Esa forma de responder no existe.'); p.modo = d.modo; }
