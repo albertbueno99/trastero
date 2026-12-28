@@ -112,7 +112,7 @@ function abrirInvitar() {
 async function invitado({ partida, de, concurso }) {
   if (enTele() || partida === sala && participo()) return;
   const texto = `${de.nombre} te invita a ${concurso ? `jugar «${concurso}»` : 'su partida'}.`; if (navigator.vibrate) navigator.vibrate(60);
-  if ($('dialog[open]')) return avisar(texto); // sin tapar lo que se esté haciendo; la partida sale en la pantalla de inicio
+  if ($('dialog[open]') || participo() && !['eleccion', 'fin'].includes(e.fase)) return avisar(texto); // sin tapar el pulsador ni lo que se esté haciendo; la partida sale en la pantalla de inicio
   if (await confirmar('Invitación', texto, 'Unirme')) try { await unirme(partida); } catch (x) { avisar(x.message, true); }
 }
 
@@ -373,13 +373,13 @@ function sonar(antes, ahora) {
 /** Abre la partida que diga la dirección, o la pantalla de inicio. */
 function situar() {
   const n = +(location.hash.match(/^#(?:partida|pantalla)-(\d+)$/) || [])[1] || null; if (enEditor() || n === sala) return;
-  sala = n; e = puntosFuera(); hayTele = aqui = callado = false; puesto = undefined; clearInterval(reloj); reloj = 0; acaba = dicho = null; quitarCine();
+  $$('dialog').forEach(d => d.close()); // los de la partida anterior
+  sala = n; e = null; hayTele = aqui = callado = false; puesto = undefined; clearInterval(reloj); reloj = 0; acaba = dicho = null; quitarCine();
   for (const s of ['#escena', '#mando', '#marcador']) pon($(s), '');
 }
-const puntosFuera = () => { puntos?.close(); return null; };
 function cerrada() {
   if (!callado) avisar('La partida se ha cerrado.'); callado = false;
-  if (enEditor()) { sala = null; e = puntosFuera(); return verEditor(); }
+  if (enEditor()) { sala = e = null; puntos?.close(); pintar(); if (location.hash === '#concursos') verEditor(); return; } // sin tocar lo que se esté escribiendo
   history.replaceState(null, '', location.pathname); cambiaVista();
 }
 async function refrescar() {
