@@ -61,15 +61,16 @@ function eleccion(presento) {
 /* ---------- vídeos: los pone el host y se ven donde suenan; quien juega desde lejos puede verlos también en su pantalla ---------- */
 let aqui = false, cine = null, puesto; // cine: lo que se está viendo { clave, video }; puesto: la última vez que el host le dio a reproducir
 const veVideo = () => !!e && !enEditor() && (enTele() || (e.presentador?.id === yo.id ? !hayTele : aqui));
+const tapado = () => !!e.pista?.video?.tapado && e.fase !== 'resuelta';
 const claveDe = v => v?.id ? [v.id, v.de, v.a].join() : null;
 function hueco(presento) {
   const v = e.pista.video, juega = !presento && !enTele();
-  return `<div class="hueco${juega && !aqui ? ' corto' : ''}"><p>${Dib.video}Vídeo, ${aTiempo(v.largo)}</p>${juega ? `<button type="button" class="sec" id="aqui">${aqui ? 'No verlo aquí' : 'Verlo aquí'}</button>` : ''}</div>`;
+  return `<div class="hueco${juega && !aqui ? ' corto' : ''}"><p>${tapado() ? I.sonido + 'Sonido' : Dib.video + 'Vídeo'}, ${aTiempo(v.largo)}</p>${juega ? `<button type="button" class="sec" id="aqui">${tapado() ? aqui ? 'No oírlo aquí' : 'Oírlo aquí' : aqui ? 'No verlo aquí' : 'Verlo aquí'}</button>` : ''}</div>`;
 }
 function quitarCine() { cine?.video?.quitar(); cine = null; $('#cine').hidden = true; $('#cine').replaceChildren(); }
 /** El reproductor va encima del hueco y fuera de él: así no se corta cuando la pista se vuelve a pintar. */
 function colocarCine() {
-  const s = $('.hueco'), c = $('#cine'); if (!cine || !s) return;
+  const s = $('.hueco'), c = $('#cine'); if (!cine || !s) return; $('.tapa', c).hidden = !tapado();
   const r = s.getBoundingClientRect(), m = $('main').getBoundingClientRect(); Object.assign(c.style, { left: r.left - m.left + 'px', top: r.top - m.top + 'px', width: r.width + 'px', height: r.height + 'px' });
 }
 async function llevarCine(ya) {
@@ -77,7 +78,9 @@ async function llevarCine(ya) {
   // a quien juega no se le corta porque a los demás ya se les haya acabado, pero sí si alguien pulsa
   if (cine && (!veVideo() || !$('.hueco') || clave !== cine.clave || (mando ? !v.n : e.fase === 'turno'))) quitarCine();
   if (!(nuevo || ya && e.fase !== 'turno') || !clave || !veVideo() || !$('.hueco')) return colocarCine();
-  quitarCine(); const este = cine = { clave, video: null }, caja = document.createElement('div'); $('#cine').append(caja); $('#cine').hidden = false; colocarCine();
+  quitarCine(); const este = cine = { clave, video: null }, caja = document.createElement('div'); $('#cine').append(caja);
+  // tapado como en Kofufu, con unas barras que se mueven mientras suena. La tapa deja pasar los toques: si el navegador no arranca el sonido solo, se toca y suena
+  $('#cine').insertAdjacentHTML('beforeend', `<div class="tapa"><div class="barras">${'<i></i>'.repeat(17)}</div><p>Toca para que suene</p></div>`); $('#cine').hidden = false; colocarCine();
   const acaba = () => { if (cine !== este) return; quitarCine(); if (mando && e.pista?.video?.n) enviar(`/${JUEGO}/video`, { va: false }).then(refrescar, () => {}); };
   try { const r = await ponerVideo(caja, v, { solo: true, alAcabar: acaba, alFallar(texto) { avisar(texto, true); acaba(); } }); if (cine === este) este.video = r; else r?.quitar(); } catch (x) { avisar(x.message, true); acaba(); }
 }
@@ -110,7 +113,7 @@ function mando(presento, juego) {
     const sigue = e.prueba?.aparte ? boton('volver', 'Volver al concurso') : boton('siguiente', e.prueba?.sigue ? 'Siguiente' : 'Terminar');
     const reserva = e.reserva.length && !e.prueba?.aparte ? '<button type="button" class="sec" id="reserva">En reserva</button>' : '';
     const l = e.lamina, pasa = l ? `<div class="cuenta">${boton('lamina', Dib.atras, 'sec', `data-n="${l.n - 1}" aria-label="Diapositiva anterior"${l.n ? '' : ' disabled'}`)}<b>${l.n + 1} / ${l.de}</b>${boton('lamina', Dib.sigue, 'sec', `data-n="${l.n + 1}" aria-label="Diapositiva siguiente"${l.n < l.de - 1 ? '' : ' disabled'}`)}</div>` : '';
-    const v = e.pista?.video, video = v ? boton('video', v.n ? 'Parar vídeo' : 'Reproducir vídeo', 'sec', `data-va="${v.n ? 0 : 1}"`) : '';
+    const v = e.pista?.video, video = v ? boton('video', (v.n ? 'Parar ' : 'Reproducir ') + (tapado() ? 'sonido' : 'vídeo'), 'sec', `data-va="${v.n ? 0 : 1}"`) : '';
     return {
       eleccion: () => barra('', '<a class="btn sec" href="#concursos">Crear o editar concursos</a>', '<a class="btn sec" href="#pantalla" target="_blank" rel="noopener">Abrir pantalla para la tele</a>'),
       tablero: () => barra('', reserva, puntos, e.terminado ? sigue : ''),

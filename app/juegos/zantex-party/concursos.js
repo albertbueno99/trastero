@@ -2,7 +2,8 @@
    Un concurso es una lista de pruebas: tableros, preguntas sueltas y finales. En las que no son tableros se elige
    qué se enseña (una pista o una presentación de diapositivas) y cómo se responde (MODOS). Las que están en reserva
    no salen en el orden: las lanza el host cuando quiere.
-   Una pista o una diapositiva puede llevar una imagen o un fragmento de un vídeo de YouTube: { id, de, a }, en segundos.
+   Una pista o una diapositiva puede llevar una imagen o un fragmento de un vídeo de YouTube: { id, de, a, tapado }, en segundos;
+   tapado: solo se oye hasta que se resuelve.
    Se guarda por piezas (una casilla, una categoría...) porque el sitio no deja mandar más de 20 KB de una vez;
    por lo mismo, las imágenes llegan en trozos de texto en base64. */
 const MAX = { lado: 8, texto: 400, respuesta: 150, categoria: 40, nombre: 60, valor: 100000, concursos: 50, pruebas: 12, laminas: 20, trozo: 19000, imagen: 2.8e6, porPersona: 60e6 };
@@ -103,7 +104,7 @@ export function abrirConcursos({ ruta, bd, usuario, Fallo, enUso, seVe }) {
     const v = d.video ?? null; if (v === null) return null;
     if (typeof v.id !== 'string' || !/^[\w-]{11}$/.test(v.id)) throw new Fallo(400, 'Eso no parece un vídeo de YouTube.');
     const de = entero(v.de, 0, 86399, 'El inicio del vídeo'), a = entero(v.a, 1, 86400, 'El final del vídeo'); if (a <= de) throw new Fallo(400, 'El vídeo tiene que acabar después de empezar.');
-    return { id: v.id, de, a };
+    return { id: v.id, de, a, tapado: !!v.tapado };
   };
   /** Lo que se ve: con vídeo no hay imagen. */
   const vista = (c, d) => { const video = videoDe(d); return { texto: texto(d.texto, MAX.texto), imagen: video ? null : imagenDe(c, d), video }; };

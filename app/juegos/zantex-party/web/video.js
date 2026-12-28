@@ -41,8 +41,8 @@ async function ponerVideo(sitio, { id, de = 0, a = null }, { solo = false, alLis
     videoId: id, width: '100%', height: '100%',
     playerVars: { controls: solo ? 0 : 1, disablekb: solo ? 1 : 0, autoplay: solo ? 1 : 0, start: de, rel: 0, fs: 0, playsinline: 1, iv_load_policy: 3, origin: location.origin },
     events: {
-      onReady() { if (!vivo) return; listo = true; if (solo) { yt.playVideo(); vigilar(); } alListo?.(); },
-      onStateChange(ev) { if (!vivo) return; if (solo) sitio.classList.toggle('va', ev.data === 1); if (solo && ev.data === 1) yt.unloadModule?.('captions'); /* los subtítulos pueden chivar la respuesta */ if (ev.data === 0 && solo) acaba(); },
+      onReady() { if (!vivo) return; listo = true; if (solo) { yt.getIframe().title = 'Vídeo'; /* YouTube pone ahí el título */ yt.playVideo(); vigilar(); } alListo?.(); },
+      onStateChange(ev) { if (!vivo) return; if (solo) sitio.classList.toggle('va', ev.data === 1); if (solo) yt.getIframe().title = 'Vídeo'; if (solo && ev.data === 1) yt.unloadModule?.('captions'); /* los subtítulos pueden chivar la respuesta */ if (ev.data === 0 && solo) acaba(); },
       onError(ev) { if (vivo) alFallar?.(ev.data === 100 ? NO_ESTA : [101, 150, 153].includes(ev.data) ? SIN_PERMISO : 'YouTube no puede reproducir ese vídeo.'); }
     }
   });

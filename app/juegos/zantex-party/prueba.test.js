@@ -144,14 +144,14 @@ test('pulsadores que se abren solos al salir la pista', () => {
   haz(1, '/siguiente'); assert.equal(ve(2).fase, 'abierta'); falla(409, () => haz(1, '/abrir')); haz(1, '/resolver'); haz(1, '/siguiente'); assert.equal(ve(2).fase, 'apuestas', 'la final no cambia');
 });
 test('fragmentos de YouTube: se guardan inicio y fin, y nadie sabe qué vídeo es hasta que se pone', () => {
-  haz(1, '/reiniciar'); id = haz(1, '/concursos', {}).id; const u = `/concurso/${id}`, video = { id: 'dQw4w9WgXcQ', de: 43, a: 58 }, pon = (v, mas) => haz(1, u + '/casilla', { p: 0, c: 0, f: 0, valor: 100, respuesta: 'R', video: v, ...mas });
+  haz(1, '/reiniciar'); id = haz(1, '/concursos', {}).id; const u = `/concurso/${id}`, video = { id: 'dQw4w9WgXcQ', de: 43, a: 58, tapado: true }, pon = (v, mas) => haz(1, u + '/casilla', { p: 0, c: 0, f: 0, valor: 100, respuesta: 'R', video: v, ...mas });
   for (const v of [{ ...video, id: 'x' }, { ...video, id: '"><script>a' }, { ...video, a: 43 }, { ...video, de: -1 }, { ...video, de: 1.5 }, 'hola', { id: video.id }]) falla(400, () => pon(v));
   pon(video, { imagen: 9999 }); assert.deepEqual(ve(1, u).pruebas[0].categorias[0].casillas[0], { valor: 100, respuesta: 'R', texto: '', imagen: null, video });
-  const p = haz(1, u + '/prueba/nueva', { tipo: 'pregunta' }).p; haz(1, u + '/prueba/modo', { p, presenta: true }); haz(1, u + '/lamina/nueva', { p, video }); haz(1, u + '/lamina/nueva', { p, texto: 'dos' });
-  haz(1, '/preparar', { concurso: id }); haz(1, '/elegir', { n: 0 }); assert.deepEqual(ve(2).pista.video, { n: 0, largo: 15 }); assert.deepEqual(ve(1).pista.video, { n: 0, largo: 15, ...video });
+  const p = haz(1, u + '/prueba/nueva', { tipo: 'pregunta' }).p; haz(1, u + '/prueba/modo', { p, presenta: true }); haz(1, u + '/lamina/nueva', { p, video: { ...video, tapado: 1 } }); haz(1, u + '/lamina/nueva', { p, texto: 'dos' });
+  haz(1, '/preparar', { concurso: id }); haz(1, '/elegir', { n: 0 }); assert.deepEqual(ve(2).pista.video, { n: 0, largo: 15, tapado: true }); assert.deepEqual(ve(1).pista.video, { n: 0, largo: 15, ...video });
   falla(403, () => haz(2, '/video', { va: true })); haz(1, '/video', { va: true }); const n = ve(2).pista.video.n; assert.ok(n > 0); assert.equal(ve(2).pista.video.id, video.id); haz(1, '/video', { va: true }); assert.ok(ve(2).pista.video.n > n, 'se puede repetir');
   haz(1, '/abrir'); assert.ok(ve(2).pista.video.n, 'abrir pulsadores no lo corta'); haz(2, '/pulsar'); assert.equal(ve(2).pista.video.n, 0, 'pulsar sí'); falla(409, () => haz(1, '/video', { va: true })); haz(1, '/juzgar', { bien: true }); haz(1, '/video', { va: true }); haz(1, '/volver'); assert.equal(ve(2).pista, null);
-  haz(1, '/siguiente'); assert.deepEqual(ve(2).pista.video, { n: 0, largo: 15 }); haz(1, '/video', { va: true }); haz(1, '/lamina', { n: 1 }); assert.equal(ve(2).pista.video, null); falla(400, () => haz(1, '/video', { va: true })); haz(1, '/lamina', { n: 0 }); assert.equal(ve(2).pista.video.id, undefined);
+  haz(1, '/siguiente'); assert.deepEqual(ve(2).pista.video, { n: 0, largo: 15, tapado: true }); haz(1, '/video', { va: true }); haz(1, '/lamina', { n: 1 }); assert.equal(ve(2).pista.video, null); falla(400, () => haz(1, '/video', { va: true })); haz(1, '/lamina', { n: 0 }); assert.equal(ve(2).pista.video.id, undefined);
 });
 test('una partida guardada con la versión anterior se puede seguir', () => {
   const categorias = [{ nombre: 'A', casillas: [{ valor: 100, texto: 'x', respuesta: 'y', imagen: null }] }];

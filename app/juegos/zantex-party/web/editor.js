@@ -5,7 +5,7 @@ let ed = null, np = 0; // el concurso que se está editando y cuál de sus prueb
 const PRUEBAS = { tablero: 'Tablero', pregunta: 'Pregunta extra', final: 'Final' }, MAX_PRUEBAS = 12, MAX_LAMINAS = 20;
 const MODOS = { pulsador: 'Pulsador', escrito: 'Todos por escrito', apuesta: 'Con apuesta', libre: 'Sin respuesta' };
 const tituloDe = p => p.nombre || PRUEBAS[p.tipo], vaciaP = x => x.presenta ? !x.laminas.length : !x.texto && !x.imagen && !x.video;
-const trozoDe = v => `<img class="foto" src="https://i.ytimg.com/vi/${v.id}/mqdefault.jpg" alt="Vídeo"><small class="trozo">${Dib.video}${aTiempo(v.de)} – ${aTiempo(v.a)}</small>`;
+const trozoDe = v => `<img class="foto" src="https://i.ytimg.com/vi/${v.id}/mqdefault.jpg" alt="Vídeo"><small class="trozo">${v.tapado ? I.sonido : Dib.video}${aTiempo(v.de)} – ${aTiempo(v.a)}</small>`;
 /** Las pruebas que salen en el orden del concurso; las demás están en reserva. */
 const enOrden = () => ed.pruebas.map((_, i) => i).filter(i => !ed.pruebas[i].reserva);
 let subiendo = false; // mientras suben varias diapositivas no se mueven las pruebas
@@ -36,7 +36,7 @@ function pintarLista(todos) {
 }
 
 /* ---------- un concurso ---------- */
-const celda = x => `<b>${x.valor}</b><span>${vaciaP(x) ? 'Vacía' : (!x.texto ? '' : x.video ? 'Con vídeo: ' : x.imagen ? 'Con imagen: ' : '') + h(x.texto || (x.video ? 'Solo vídeo' : 'Solo imagen'))}</span>${!vaciaP(x) && !x.respuesta ? '<small>Falta la respuesta</small>' : ''}`;
+const celda = x => `<b>${x.valor}</b><span>${vaciaP(x) ? 'Vacía' : (!x.texto ? '' : x.video ? 'Con vídeo: ' : x.imagen ? 'Con imagen: ' : '') + h(x.texto || (x.video ? x.video.tapado ? 'Solo sonido' : 'Solo vídeo' : 'Solo imagen'))}</span>${!vaciaP(x) && !x.respuesta ? '<small>Falta la respuesta</small>' : ''}`;
 function pintarCeldas() {
   $$('.cel', $('#editor')).forEach(b => { const x = ed.pruebas[np].categorias[b.dataset.c].casillas[b.dataset.f]; b.innerHTML = celda(x); b.classList.toggle('vacia', vaciaP(x)); });
 }
@@ -157,7 +157,7 @@ function abrirPista(titulo, antes, { borrador, siguiente = false, conValor = tru
       <div class="subida"></div>
       <div class="recorte" hidden><label>Enlace de YouTube<input name="enlace" inputmode="url" autocomplete="off" value="${b.video ? 'https://youtu.be/' + b.video.id : ''}"></label>
         <div class="visor" hidden></div>
-        <div class="tiempos" hidden>${[['de', 'Empieza'], ['a', 'Acaba']].map(([k, t]) => `<div><label>${t}<input name="${k}" autocomplete="off" value="${b.video ? aTiempo(b.video[k]) : ''}"></label><button type="button" class="sec" data-ahora="${k}">Marcar aquí</button></div>`).join('')}<button type="button" class="sec" data-probar>Ver fragmento</button></div></div>
+        <div class="tiempos" hidden>${[['de', 'Empieza'], ['a', 'Acaba']].map(([k, t]) => `<div><label>${t}<input name="${k}" autocomplete="off" value="${b.video ? aTiempo(b.video[k]) : ''}"></label><button type="button" class="sec" data-ahora="${k}">Marcar aquí</button></div>`).join('')}<button type="button" class="sec" data-probar>Ver fragmento</button><label class="marca-op"><input type="checkbox" name="tapado"${b.video?.tapado ? ' checked' : ''}>Solo sonido</label></div></div>
       <div class="fila-b"><button type="button" class="sec" data-imagen>Elegir imagen</button><button type="button" class="sec" data-video>Vídeo de YouTube</button><button type="button" class="leve" data-quitar></button><input type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden></div>
       ${lamina ? '' : `<label>Respuesta<input name="respuesta" maxlength="150" autocomplete="off" value="${h(b.respuesta)}"></label>
       <label${conValor ? '' : ' hidden'}>Puntos<input name="valor" type="number" inputmode="numeric" min="0" max="100000" step="1" required value="${b.valor}"></label>`}
@@ -184,7 +184,7 @@ function abrirPista(titulo, antes, { borrador, siguiente = false, conValor = tru
   const alEnlace = () => {
     const t = form.enlace.value.trim(), v = t && leerEnlace(t); if (v && v.id === b.video?.id) return;
     if (!v) { if (t) avisar('Eso no parece un enlace a un vídeo de YouTube.', true); else { b.video = null; sinVisor(); } return; }
-    b.video = { id: v.id, de: v.de, a: v.de + 15 }; for (const k of ['de', 'a']) form[k].value = aTiempo(b.video[k]); verVideo(true);
+    b.video = { id: v.id, de: v.de, a: v.de + 15, tapado: form.tapado.checked }; for (const k of ['de', 'a']) form[k].value = aTiempo(b.video[k]); verVideo(true);
   };
   /** Pasa a b.video los tiempos escritos; si no valen, avisa y se quedan los que había. */
   const alTiempo = () => {
@@ -194,6 +194,7 @@ function abrirPista(titulo, antes, { borrador, siguiente = false, conValor = tru
   };
   $('[data-video]', d).onclick = () => { conVideo = true; foto(); form.enlace.focus(); };
   form.enlace.oninput = () => { if (leerEnlace(form.enlace.value)) alEnlace(); }; form.enlace.onchange = alEnlace;
+  form.tapado.onchange = () => { if (b.video) b.video = { ...b.video, tapado: form.tapado.checked }; };
   $('[data-probar]', d).onclick = () => { if (alTiempo()) visor?.tramo(b.video.de, b.video.a); };
   for (const x of $$('[data-ahora]', d)) x.onclick = () => { if (!visor) return; visor.suelto(); const k = x.dataset.ahora, t = visor.momento(); form[k].value = aTiempo(t); if (k === 'de' && (aSegundos(form.a.value) ?? 0) <= t) form.a.value = aTiempo(Math.min(t + 15, visor.largo() || Infinity)); };
   const subir = a => {

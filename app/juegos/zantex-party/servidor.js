@@ -88,7 +88,7 @@ export default function ({ ruta, bd, emitir, conectados, usuario, Fallo }) {
       jugadores: [...s.puntos].map(([id, puntos]) => ({ usuario: usuario(id), puntos, conectado: con.includes(id), fallado: s.fallado.has(id), listo: s.fase === 'apuestas' ? s.apuestas.has(id) : s.fase === 'respuestas' && !!s.respuestas.get(id)?.listo })).filter(j => j.usuario),
       turno: s.turno, acierto: s.acierto,
       final: porEscrito() && s.fase !== 'fin' ? verFinal(yo.id) : null,
-      pista: x && { categoria: esTablero() ? p.categorias[Math.floor(s.pista / filas())].nombre : titulo(p), valor: ['apuesta', 'libre'].includes(modo()) ? null : x.valor, texto: v.texto, imagen: v.imagen, video: v.video && { n: s.video, largo: v.video.a - v.video.de, ...(presento || s.visto ? v.video : {}) }, ...(s.fase === 'resuelta' || presento ? { respuesta: x.respuesta } : {}) },
+      pista: x && { categoria: esTablero() ? p.categorias[Math.floor(s.pista / filas())].nombre : titulo(p), valor: ['apuesta', 'libre'].includes(modo()) ? null : x.valor, texto: v.texto, imagen: v.imagen, video: v.video && { n: s.video, largo: v.video.a - v.video.de, tapado: !!v.video.tapado, ...(presento || s.visto ? v.video : {}) }, ...(s.fase === 'resuelta' || presento ? { respuesta: x.respuesta } : {}) },
       ...(presento ? {
         ultimo: s.historial.at(-1)?.texto || null, reserva: (k?.reserva || []).map((r, n) => ({ n, titulo: titulo(r), usada: s.usadas.has(n) })),
         lamina: x?.presenta ? { n: s.lamina, de: x.laminas.length, luego: x.laminas[s.lamina + 1]?.imagen ?? null } : null
