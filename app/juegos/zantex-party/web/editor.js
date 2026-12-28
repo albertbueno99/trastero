@@ -23,7 +23,7 @@ function pintarLista(todos) {
   const mios = todos.filter(c => c.mio), otros = todos.filter(c => !c.mio);
   const fila = c => `<li><div><b>${h(c.nombre)}</b><small>${c.llenas} de ${cuantas(c.casillas, 'casilla', 'casillas')}${c.mio ? c.compartido ? ' · compartido' : '' : c.autor ? ' · de ' + h(c.autor) : ''}</small></div>
     ${c.mio ? `<a class="btn sec" href="#concurso-${c.id}">Editar</a>` : ''}<button type="button" class="sec" data-e="duplicar" data-id="${c.id}">Duplicar</button>${c.mio ? `<button type="button" class="leve" data-e="borrar" data-id="${c.id}" data-nombre="${h(c.nombre)}">Borrar</button>` : ''}</li>`;
-  $('#editor').innerHTML = `<div class="barra"><a class="enlace" href="#">← Volver al juego</a><button type="button" data-e="crear">Crear concurso</button></div>
+  $('#editor').innerHTML = `<div class="barra"><a class="enlace" href="#">${Dib.atras}Volver al juego</a><button type="button" data-e="crear">Crear concurso</button></div>
     <h1>Mis concursos</h1>${mios.length ? `<ul class="lista">${mios.map(fila).join('')}</ul>` : '<p class="nota">Todavía no tienes ninguno. Crea uno desde cero o duplica el de ejemplo y cámbialo.</p>'}
     <h2>De otros</h2><ul class="lista">${otros.map(fila).join('')}</ul>`;
 }
@@ -35,13 +35,13 @@ function pintarCeldas() {
 }
 function pintarConcurso() {
   const cs = ed.categorias, filas = cs[0].casillas.length;
-  const paso = (que, n, texto) => `<span class="paso">${texto}<button type="button" class="sec" data-e="tamano" data-que="${que}" data-mas="-1" aria-label="Quitar: ${texto}"${n <= 1 ? ' disabled' : ''}>−</button><b>${n}</b><button type="button" class="sec" data-e="tamano" data-que="${que}" data-mas="1" aria-label="Añadir: ${texto}"${n >= LADO ? ' disabled' : ''}>+</button></span>`;
-  $('#editor').innerHTML = `<div class="barra"><a class="enlace" href="#concursos">← Mis concursos</a><span class="nota" id="guardado" role="status">Se guarda solo</span></div>
+  const paso = (que, n, texto) => `<div class="paso"><span>${texto}</span><div class="cuenta"><button type="button" class="sec" data-e="tamano" data-que="${que}" data-mas="-1" aria-label="Quitar: ${texto}"${n <= 1 ? ' disabled' : ''}>${Dib.menos}</button><b>${n}</b><button type="button" class="sec" data-e="tamano" data-que="${que}" data-mas="1" aria-label="Añadir: ${texto}"${n >= LADO ? ' disabled' : ''}>${Dib.mas}</button></div></div>`;
+  $('#editor').innerHTML = `<div class="barra"><a class="enlace" href="#concursos">${Dib.atras}Mis concursos</a><span class="nota" id="guardado" role="status">Se guarda solo</span></div>
     <input class="nombre" data-g="nombre" maxlength="60" value="${h(ed.nombre)}" aria-label="Nombre del concurso">
     <div class="opciones"><label class="marca-op"><input type="checkbox" data-g="restar"${ed.restar ? ' checked' : ''}>Fallar resta puntos</label>
-      <label class="marca-op"><input type="checkbox" data-g="compartido"${ed.compartido ? ' checked' : ''}>Compartir: otros pueden presentarlo y copiarlo</label></div>
-    <div class="opciones">${paso('categorias', cs.length, 'Categorías')}${paso('filas', filas, 'Filas')}</div>
-    <p class="nota">Toca una casilla para escribir su pista. Las que dejes vacías no se jugarán.</p>
+      <label class="marca-op"><input type="checkbox" data-g="compartido"${ed.compartido ? ' checked' : ''}>Compartir para que otros lo presenten o copien</label>
+      ${paso('categorias', cs.length, 'Categorías')}${paso('filas', filas, 'Filas')}</div>
+    <p class="nota">Toca una casilla para escribir su pista. Las vacías no se juegan.</p>
     <div class="desliza"><div class="rejilla" style="--n:${cs.length}"><small>Puntos</small>${cs.map((c, i) => `<input data-g="categoria" data-c="${i}" maxlength="40" placeholder="Categoría ${i + 1}" value="${h(c.nombre)}" aria-label="Nombre de la categoría ${i + 1}">`).join('')}
       ${cs[0].casillas.map((x, f) => `<input type="number" inputmode="numeric" min="0" max="100000" data-g="fila" data-f="${f}" value="${x.valor}" aria-label="Puntos de la fila ${f + 1}">${cs.map((_, c) => `<button type="button" class="cel" data-e="casilla" data-c="${c}" data-f="${f}"></button>`).join('')}`).join('')}</div></div>`;
   pintarCeldas();

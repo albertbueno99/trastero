@@ -11,7 +11,7 @@ const Tema = (() => {
   };
   function poner() {
     document.documentElement.dataset.tema = T.actual();
-    document.querySelector('meta[name="theme-color"]').content = T.actual() === 'oscuro' ? '#1f1816' : '#e9e1e5';
+    document.querySelector('meta[name="theme-color"]').content = T.actual() === 'oscuro' ? '#161213' : '#f3f0f1';
     T.alCambiar?.();
   }
   noche.addEventListener('change', poner);
