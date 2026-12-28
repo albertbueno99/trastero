@@ -57,7 +57,7 @@ const DE_SERIE = new Map([...EJEMPLOS.map(({ id, nombre, pruebas }) => {
   return { id, autor: null, nombre, compartido: 1, datos: { restar: true, segundos: 10, pruebas: pruebas.map(completar) } };
 }), EJEMPLO].map(c => [c.id, c]));
 
-/** enUso(): las imágenes de la partida en marcha, que no se pueden borrar. seVe(yo, id): si esa persona puede ver ahora esa imagen. */
+/** enUso(): las imágenes de las partidas en marcha, que no se pueden borrar. seVe(yo, id): si esa persona puede ver ahora esa imagen. */
 export function abrirConcursos({ ruta, bd, usuario, Fallo, enUso, seVe }) {
   bd.crear(`
     CREATE TABLE IF NOT EXISTS concursos (id INTEGER PRIMARY KEY, autor INTEGER NOT NULL, nombre TEXT NOT NULL, compartido INTEGER NOT NULL DEFAULT 0, datos TEXT NOT NULL, cambiado INTEGER NOT NULL);
@@ -79,6 +79,7 @@ export function abrirConcursos({ ruta, bd, usuario, Fallo, enUso, seVe }) {
   const ocupa = yo => bd.uno('SELECT COALESCE(SUM(tam), 0) AS n FROM imagenes WHERE autor = ?', yo.id).n;
   const entera = i => bd.uno('SELECT COUNT(*) AS n FROM trozos WHERE imagen = ?', i.id).n === i.trozos;
   const quita = id => { bd.haz('DELETE FROM trozos WHERE imagen = ?', id); bd.haz('DELETE FROM imagenes WHERE id = ?', id); };
+  const contenido = i => ({ tipo: i.tipo, datos: bd.todos('SELECT datos FROM trozos WHERE imagen = ? ORDER BY i', i.id).map(t => t.datos).join('') });
   /** Borra las imágenes que ya no usa nadie. Las recién subidas se respetan: puede que aún no estén puestas. */
   function limpiar() {
     const usadas = new Set(enUso()); for (const c of bd.todos('SELECT datos FROM concursos')) for (const i of imagenesDe(JSON.parse(c.datos).pruebas)) usadas.add(i);
@@ -94,6 +95,9 @@ export function abrirConcursos({ ruta, bd, usuario, Fallo, enUso, seVe }) {
     return { id: crea(yo, texto(d.nombre, MAX.nombre) || 'Concurso sin nombre', { restar: true, pruebas: [prueba('tablero', 1)] }) };
   });
   ruta('GET', '/concurso/:n', 1, ({ yo }, id) => { const c = mio(yo, id); return { id, nombre: c.nombre, compartido: !!c.compartido, restar: c.datos.restar, segundos: c.datos.segundos || 0, pruebas: c.datos.pruebas }; });
+  // los de serie y los compartidos se pueden mirar enteros, con sus respuestas
+  ruta('GET', '/concurso/:n/ver', 1, ({ yo }, id) => { const c = visible(yo, id); return { id, nombre: c.nombre, pruebas: c.datos.pruebas }; });
+  ruta('GET', '/concurso/:n/imagen/:n', 1, ({ yo }, id, imagen) => { if (!imagenesDe(visible(yo, id).datos.pruebas).includes(imagen)) throw new Fallo(404, 'Esa imagen no está disponible.'); return DIBUJOS.get(imagen) || contenido(bd.uno('SELECT * FROM imagenes WHERE id = ?', imagen)); });
   ruta('POST', '/concurso/:n/duplicar', 1, ({ yo }, id) => bd.junto(() => {
     const c = visible(yo, id), datos = structuredClone(c.datos), nuevo = crea(yo, texto('Copia de ' + c.nombre, MAX.nombre), datos);
     for (const x of conImagen(datos.pruebas)) {
@@ -197,7 +201,7 @@ export function abrirConcursos({ ruta, bd, usuario, Fallo, enUso, seVe }) {
     if (DIBUJOS.has(id) && seVe(yo.id, id)) return DIBUJOS.get(id);
     const i = bd.uno('SELECT * FROM imagenes WHERE id = ?', id);
     if (!i || !entera(i) || (i.autor !== yo.id && !seVe(yo.id, id))) throw new Fallo(404, 'Esa imagen no está disponible.');
-    return { tipo: i.tipo, datos: bd.todos('SELECT datos FROM trozos WHERE imagen = ? ORDER BY i', id).map(t => t.datos).join('') };
+    return contenido(i);
   });
 
   /** Una copia del concurso para jugarla: si luego lo editan, la partida en marcha no cambia. */

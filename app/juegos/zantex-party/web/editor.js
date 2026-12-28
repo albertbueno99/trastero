@@ -1,13 +1,14 @@
-/* El editor de concursos: #concursos es la lista y #concurso-7 edita uno. Cada cambio se guarda al momento.
+/* El editor de concursos: #concursos es la lista, #concurso-7 edita uno y #ver-7 enseña uno de otra persona.
+   Cada cambio se guarda al momento.
    Comparte con juego.js: JUEGO, COMODINES, yo, imagen(), imagenes y avisar(); y con video.js, el reproductor. */
 'use strict';
-let ed = null, np = 0; // el concurso que se está editando y cuál de sus pruebas se ve
+let ed = null, np = 0, visto = null; // el concurso que se está editando y cuál de sus pruebas se ve; visto: el que solo se mira
 const PRUEBAS = { tablero: 'Tablero', pregunta: 'Pregunta extra', final: 'Final' }, MAX_PRUEBAS = 12, MAX_LAMINAS = 20;
 const MODOS = { pulsador: 'Pulsador', escrito: 'Todos por escrito', cerca: 'Quien más se acerque', apuesta: 'Con apuesta', libre: 'Sin respuesta' };
 const tituloDe = p => p.nombre || PRUEBAS[p.tipo], vaciaP = x => x.presenta ? !x.laminas.length : !x.texto && !x.imagen && !x.video;
 const trozoDe = v => `<img class="foto" src="https://i.ytimg.com/vi/${v.id}/mqdefault.jpg" alt="Vídeo"><small class="trozo">${v.tapado ? I.sonido : Dib.video}${aTiempo(v.de)} – ${aTiempo(v.a)}</small>`;
 /** Las pruebas que salen en el orden del concurso; las demás están en reserva. */
-const enOrden = () => ed.pruebas.map((_, i) => i).filter(i => !ed.pruebas[i].reserva);
+const enOrden = (c = ed) => c.pruebas.map((_, i) => i).filter(i => !c.pruebas[i].reserva);
 let subiendo = false; // mientras suben varias diapositivas no se mueven las pruebas
 const LADO = 8, GIF_MAX = 2e6;
 const deConcurso = (id, camino, datos) => enviar(`/${JUEGO}/concurso/${id}${camino}`, datos);
@@ -17,11 +18,12 @@ async function guardar(camino, datos) {
 }
 
 async function verEditor() {
-  const caja = $('#editor'), donde = location.hash, id = +(donde.match(/^#concurso-(\d+)$/) || [])[1];
+  const caja = $('#editor'), donde = location.hash, [, mira, n] = donde.match(/^#(concurso|ver)-(\d+)$/) || [], id = +n;
   caja._html = null; caja.innerHTML = '<p class="nota">Cargando…</p>';
   try {
-    const r = await leer(id ? `/${JUEGO}/concurso/${id}` : `/${JUEGO}/concursos`); if (location.hash !== donde) return;
-    if (id) { if (ed?.id !== id) np = 0; ed = r; np = Math.min(np, ed.pruebas.length - 1); pintarConcurso(); } else { ed = null; pintarLista(r.concursos); }
+    if (mira === 'ver') { const r = await leer(`/${JUEGO}/concurso/${id}/ver`); if (location.hash !== donde) return; ed = null; if (visto?.id !== id) np = 0; visto = r; return pintarVer(); }
+    const r = await leer(n ? `/${JUEGO}/concurso/${id}` : `/${JUEGO}/concursos`); if (location.hash !== donde) return;
+    if (n) { if (ed?.id !== id) np = 0; ed = r; np = Math.min(np, ed.pruebas.length - 1); pintarConcurso(); } else { ed = null; pintarLista(r.concursos); }
   } catch (x) { if (location.hash === donde) caja.innerHTML = `<p>${h(x.message)}</p><a class="enlace" href="#concursos">Ir a mis concursos</a>`; }
 }
 
@@ -29,10 +31,31 @@ async function verEditor() {
 function pintarLista(todos) {
   const mios = todos.filter(c => c.mio), otros = todos.filter(c => !c.mio);
   const fila = c => `<li><div><b>${h(c.nombre)}</b><small>${cuantas(c.pruebas, 'prueba', 'pruebas')} · ${c.llenas} de ${cuantas(c.casillas, 'pista', 'pistas')}${c.mio ? c.compartido ? ' · compartido' : '' : c.autor ? ' · de ' + h(c.autor) : ''}</small></div>
-    ${c.mio ? `<a class="btn sec" href="#concurso-${c.id}">Editar</a>` : ''}<button type="button" class="sec" data-e="duplicar" data-id="${c.id}">Duplicar</button>${c.mio ? `<button type="button" class="leve" data-e="borrar" data-id="${c.id}" data-nombre="${h(c.nombre)}">Borrar</button>` : ''}</li>`;
-  $('#editor').innerHTML = `<div class="barra"><a class="enlace" href="#">${Dib.atras}Volver al juego</a><button type="button" data-e="crear">Crear concurso</button></div>
+    <button type="button" class="sec" data-e="jugar" data-id="${c.id}"${c.llenas ? '' : ' disabled'}>Jugar</button>${c.mio ? `<a class="btn leve" href="#concurso-${c.id}">Editar</a>` : `<a class="btn leve" href="#ver-${c.id}">Ver</a>`}<button type="button" class="leve" data-e="duplicar" data-id="${c.id}">Duplicar</button>${c.mio ? `<button type="button" class="leve" data-e="borrar" data-id="${c.id}" data-nombre="${h(c.nombre)}">Borrar</button>` : ''}</li>`;
+  $('#editor').innerHTML = `<div class="barra"><a class="enlace" href="#${sala ? 'partida-' + sala : ''}">${Dib.atras}${sala ? 'Volver a la partida' : 'Partidas'}</a><button type="button" data-e="crear">Crear concurso</button></div>
     <h1>Mis concursos</h1>${mios.length ? `<ul class="lista">${mios.map(fila).join('')}</ul>` : '<p class="nota">Ninguno todavía</p>'}
     <h2>De otros</h2><ul class="lista">${otros.map(fila).join('')}</ul>`;
+}
+
+/* ---------- un concurso de otra persona, solo para mirarlo ---------- */
+function pintarVer() {
+  const { id, pruebas } = visto, p = pruebas[np], orden = enOrden(visto), ficha = (i, num) => `<button type="button" class="sec" data-e="ver" data-p="${i}"${i === np ? ' aria-current="true"' : ''}>${num ? `<small>${num}</small>` : ''}${h(tituloDe(pruebas[i]))}</button>`, reserva = pruebas.map((_, i) => i).filter(i => pruebas[i].reserva);
+  for (const x of pruebas.flatMap(q => q.tipo === 'tablero' ? q.categorias.flatMap(c => c.casillas) : [q, ...q.laminas])) if (x.imagen) concursoDe.set(x.imagen, id);
+  $('#editor').innerHTML = `<div class="barra"><a class="enlace" href="#concursos">${Dib.atras}Mis concursos</a><div class="fila-b"><button type="button" class="sec" data-e="duplicar" data-id="${id}">Duplicar</button><button type="button" data-e="jugar" data-id="${id}">Jugar</button></div></div>
+    <h1>${h(visto.nombre)}</h1><nav class="pruebas" aria-label="Pruebas del concurso">${orden.map((i, k) => ficha(i, k + 1)).join('')}${reserva.length ? `<span class="nota">En reserva</span>${reserva.map(i => ficha(i)).join('')}` : ''}</nav>
+    <section class="prueba" aria-label="${h(tituloDe(p))}">${p.tipo === 'tablero' ? `<div class="desliza"><div class="rejilla mira" style="--n:${p.categorias.length}">${p.categorias.map(c => `<div class="cat">${h(c.nombre)}</div>`).join('')}${p.categorias[0].casillas.map((_, f) => p.categorias.map((c, i) => `<button type="button" class="cel${vaciaP(c.casillas[f]) ? ' vacia' : ''}" data-e="mirar" data-c="${i}" data-f="${f}">${celda(c.casillas[f])}</button>`).join('')).join('')}</div></div>`
+      : `<p class="nota">${MODOS[p.modo]}${p.modo === 'libre' ? '' : ' · ' + p.valor}</p>${p.presenta ? '<ol class="laminas"></ol>' : ''}<div class="suelta"></div>`}</section>`;
+  if (p.tipo !== 'tablero') verPregunta();
+}
+const contenidoDe = (x, alListo) => `${x.video ? trozoDe(x.video) : x.imagen ? imagen(x.imagen, alListo) : ''}${x.texto ? `<span class="txt">${h(x.texto)}</span>` : ''}`;
+function verPregunta() {
+  const p = visto?.pruebas[np], b = $('.suelta', $('#editor')), ls = $('.laminas', $('#editor')); if (ed || !p || !b) return;
+  if (ls) pon(ls, p.laminas.map(l => `<li><div class="lamina">${contenidoDe(l, verPregunta)}</div></li>`).join(''));
+  pon(b, `${p.presenta ? '' : contenidoDe(p, verPregunta)}${p.respuesta ? `<span class="res">${h(p.respuesta)}</span>` : ''}`); b.hidden = !b.innerHTML;
+}
+function mirar(c, f) {
+  const { nombre, casillas } = visto.pruebas[np].categorias[c], x = casillas[f], d = dialogo(`${nombre} · ${x.valor}`, '<div class="suelta"></div>');
+  const ver = () => pon($('.suelta', d), `${contenidoDe(x, ver)}<span class="res">${h(x.respuesta)}</span>`); ver();
 }
 
 /* ---------- un concurso ---------- */
@@ -43,7 +66,7 @@ function pintarCeldas() {
 function pintarConcurso() {
   const p = ed.pruebas[np], n = ed.pruebas.length, orden = enOrden(), sitio = orden.indexOf(np);
   const ficha = (i, num) => `<button type="button" class="sec" data-e="ver" data-p="${i}"${i === np ? ' aria-current="true"' : ''}>${num ? `<small>${num}</small>` : ''}${h(tituloDe(ed.pruebas[i]))}</button>`, reserva = ed.pruebas.map((_, i) => i).filter(i => ed.pruebas[i].reserva);
-  $('#editor').innerHTML = `<div class="barra"><a class="enlace" href="#concursos">${Dib.atras}Mis concursos</a><span class="nota" id="guardado" role="status"></span></div>
+  $('#editor').innerHTML = `<div class="barra"><a class="enlace" href="#concursos">${Dib.atras}Mis concursos</a><div class="fila-b"><span class="nota" id="guardado" role="status"></span><button type="button" data-e="jugar" data-id="${ed.id}">Jugar</button></div></div>
     <input class="nombre" data-g="nombre" maxlength="60" value="${h(ed.nombre)}" aria-label="Nombre del concurso">
     <div class="opciones"><label class="marca-op"><input type="checkbox" data-g="restar"${ed.restar ? ' checked' : ''}>Fallar resta puntos</label>
       <label class="marca-op"><input type="checkbox" data-g="compartido"${ed.compartido ? ' checked' : ''}>Compartir con todos</label>${selector('segundos', 'Tiempo para responder', { 0: 'Sin límite', 5: '5 segundos', 10: '10 segundos', 15: '15 segundos', 20: '20 segundos', 30: '30 segundos' }, String(ed.segundos))}</div>
@@ -248,7 +271,9 @@ $('#editor').addEventListener('click', async ev => {
     else if (que === 'duplicar') { location.hash = 'concurso-' + (await deConcurso(id, '/duplicar')).id; avisar('Concurso duplicado'); }
     else if (que === 'borrar') { if (await confirmar('Borrar concurso', `«${b.dataset.nombre}» se borrará con todas sus pistas e imágenes. No se puede recuperar.`, 'Borrar')) { await deConcurso(id, '/borrar'); verEditor(); } }
     else if (que === 'tamano') await cambiarTamano(b.dataset.que, +b.dataset.mas);
-    else if (que === 'ver') { np = +b.dataset.p; pintarConcurso(); $(`[data-e="ver"][data-p="${np}"]`).focus(); }
+    else if (que === 'jugar') await jugar(+id);
+    else if (que === 'mirar') mirar(+b.dataset.c, +b.dataset.f);
+    else if (que === 'ver') { np = +b.dataset.p; ed ? pintarConcurso() : pintarVer(); $(`[data-e="ver"][data-p="${np}"]`).focus(); }
     else if (que === 'anadir') anadirPrueba();
     else if (que === 'quitar') await quitarPrueba();
     else if (que === 'mover') { const o = enOrden(), a = o[o.indexOf(np) + +b.dataset.mas]; if (await guardar('/prueba/mover', { p: np, a })) await recargar(a); }
