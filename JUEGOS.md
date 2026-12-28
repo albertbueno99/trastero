@@ -32,6 +32,7 @@ solo si tocas `servidor.js` o `juego.json`.
 app/juegos/tres-en-raya/
   juego.json     nombre, lema, autor y los dos colores de la tarjeta del menú
   web/           tu página: index.html y lo que necesite (js, css, imágenes, sonidos)
+                 y, si quieres, portada.svg (o webp, png, jpg): la imagen de la tarjeta, de 800 × 354
   servidor.js    opcional: tus rutas y tu base de datos
 ```
 

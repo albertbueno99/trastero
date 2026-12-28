@@ -432,6 +432,9 @@ for (const id of existsSync(JUEGOS) ? readdirSync(JUEGOS).sort() : []) {
     const f = JSON.parse(readFileSync(join(JUEGOS, id, 'juego.json'), 'utf8'));
     if (!existsSync(join(JUEGOS, id, 'web', 'index.html'))) throw new Error('falta web/index.html');
     const ficha = { id, nombre: corto(f.nombre, 40) || id, lema: corto(f.lema, 120), autor: corto(f.autor, 40), color: color(f.color, '#3a3f58'), tinta: color(f.tinta, '#ffffff') };
+    // portada opcional para el menú: web/portada.svg (o webp, png, jpg)
+    const portada = ['svg', 'webp', 'png', 'jpg'].map(x => 'portada.' + x).find(x => existsSync(join(JUEGOS, id, 'web', x)));
+    if (portada) ficha.portada = `/${id}/${portada}?v=${Math.trunc(statSync(join(JUEGOS, id, 'web', portada)).mtimeMs).toString(36)}`;
     const suya = abrirJuego(DATOS, id), rutas = [];
     oyentes.set(id, new Set());
     if (existsSync(join(JUEGOS, id, 'servidor.js'))) {

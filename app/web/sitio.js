@@ -64,7 +64,7 @@ async function vMenu(vale) {
   marco('menu', `<main>${avisoInstalar()}<div class="saludo"><h1>Hola, ${h(yo.nombre)}</h1><p>¿A qué jugamos?</p></div>
     <div class="juegos">${JUEGOS.map(j => j.pronto
     ? `<div class="juego pronto"><div class="juego-c">Pronto</div><div class="juego-t"><b>${j.nombre}</b><p>${j.lema}</p><p class="juego-e">En preparación</p></div></div>`
-    : `<a class="juego" href="/${j.id}"><div class="juego-c c-${j.id}">${j.portada}</div><div class="juego-t"><b>${j.nombre}</b><p>${j.lema}</p><p class="juego-e" data-estado="${j.id}"></p></div></a>`).join('')}${mas.map(j => `<a class="juego" href="/${j.id}"><div class="juego-c c-mas" style="background:${h(j.color)};color:${h(j.tinta)}"><span>${h(j.nombre)}</span></div><div class="juego-t"><b>${h(j.nombre)}</b><p>${h(j.lema)}</p>${j.autor ? `<p class="juego-e">De ${h(j.autor)}</p>` : ''}</div></a>`).join('')}</div></main>`);
+    : `<a class="juego" href="/${j.id}"><div class="juego-c c-${j.id}">${j.portada}</div><div class="juego-t"><b>${j.nombre}</b><p>${j.lema}</p><p class="juego-e" data-estado="${j.id}"></p></div></a>`).join('')}${mas.map(j => `<a class="juego" href="/${j.id}"><div class="juego-c c-mas" style="background:${h(j.color)};color:${h(j.tinta)}">${j.portada ? `<img src="${h(j.portada)}" alt="">` : `<span>${h(j.nombre)}</span>`}</div><div class="juego-t"><b>${h(j.nombre)}</b><p>${h(j.lema)}</p>${j.autor ? `<p class="juego-e">De ${h(j.autor)}</p>` : ''}</div></a>`).join('')}</div></main>`);
   prepararInstalar();
   for (const j of JUEGOS) if (j.estado) j.estado().then(t => { const p = $(`[data-estado="${j.id}"]`); if (p && vale()) p.textContent = t; }, () => {});
 }
