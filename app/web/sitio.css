@@ -51,6 +51,7 @@ a.juego:hover { transform: translateY(-4px); box-shadow: 0 14px 0 -6px var(--pri
 .c-pokemon span { position: relative; display: inline-flex; align-items: center; gap: 12px; background: #fff; color: #151a26; font-weight: 800; font-stretch: 122%; font-size: 26px; padding: 12px 24px 12px 14px; border-radius: 99px; box-shadow: 0 0 0 7px #151a26; }
 .c-pokemon span i { width: 26px; height: 26px; border-radius: 50%; box-shadow: inset 0 0 0 5px #151a26, inset 0 0 0 9px #fff; background: #151a26; }
 .c-mas span { font-weight: 800; font-stretch: 122%; font-size: clamp(26px, 4vw, 34px); line-height: 1.05; text-align: center; padding: 16px; text-wrap: balance; overflow-wrap: anywhere; }
+.c-mas img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .c-kofufu { background: linear-gradient(104deg, #ffa02e 0 50%, #c3a2ff 50%); }
 .c-kofufu span { font: 400 clamp(44px, 6vw, 58px)/1 "Anton", Impact, sans-serif; text-transform: uppercase; background: #20163a; color: #f7f0ff; padding: .12em .34em .16em; border: 5px solid #f7f0ff; transform: rotate(-3deg); }
 .c-kofufu span i { font-style: normal; } .c-kofufu span i:nth-child(2) { color: #ffa02e; } .c-kofufu span i:nth-child(3) { color: #c3a2ff; }
