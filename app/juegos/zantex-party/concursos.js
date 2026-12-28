@@ -1,39 +1,47 @@
 /* Los concursos que crea la gente y sus imágenes.
-   Un concurso es una lista de pruebas: tableros, preguntas sueltas y finales con apuesta. Se guarda por piezas
-   (una casilla, una categoría...) porque el sitio no deja mandar más de 20 KB de una vez;
+   Un concurso es una lista de pruebas: tableros, preguntas sueltas y finales. En las que no son tableros se elige
+   qué se enseña (una pista o una presentación de diapositivas) y cómo se responde (MODOS). Las que están en reserva
+   no salen en el orden: las lanza el host cuando quiere.
+   Se guarda por piezas (una casilla, una categoría...) porque el sitio no deja mandar más de 20 KB de una vez;
    por lo mismo, las imágenes llegan en trozos de texto en base64. */
-const MAX = { lado: 8, texto: 400, respuesta: 150, categoria: 40, nombre: 60, valor: 100000, concursos: 50, pruebas: 8, trozo: 19000, imagen: 2.8e6, porPersona: 60e6 };
+const MAX = { lado: 8, texto: 400, respuesta: 150, categoria: 40, nombre: 60, valor: 100000, concursos: 50, pruebas: 12, laminas: 20, trozo: 19000, imagen: 2.8e6, porPersona: 60e6 };
 const TIPOS = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
 const HORA = 36e5;
 export const TITULO = { tablero: 'Tablero', pregunta: 'Pregunta extra', final: 'Final' };
+const MODOS = ['pulsador', 'escrito', 'apuesta', 'libre'];
 
 const casilla = (valor, texto = '', respuesta = '') => ({ valor, texto, respuesta, imagen: null });
+const lamina = texto => ({ texto, imagen: null });
+/** Pone lo que falta en las pruebas guardadas antes de que hubiera modos y presentaciones. */
+export function completar(p) { return p.tipo === 'tablero' ? p : Object.assign(p, { modo: p.modo || (p.tipo === 'final' ? 'apuesta' : 'pulsador'), presenta: !!p.presenta, laminas: p.laminas || [], reserva: !!p.reserva }); }
 const deEjemplo = (nombre, ...ps) => ({ nombre, casillas: ps.map(([t, r], i) => casilla((i + 1) * 100, t, r)) });
 const EJEMPLO = { id: 0, autor: null, nombre: 'Concurso de ejemplo', compartido: 1, datos: { restar: true, pruebas: [{ tipo: 'tablero', nombre: '', categorias: [
   deEjemplo('Cine', ['Película de Pixar en la que los juguetes cobran vida cuando nadie los mira.', 'Toy Story'], ['Dirigió «Volver», «Todo sobre mi madre» y «Dolor y gloria».', 'Pedro Almodóvar'], ['Película surcoreana que en 2020 ganó el Óscar a la mejor película.', 'Parásitos']),
   deEjemplo('Videojuegos', ['Personaje de Nintendo con gorra roja que apareció por primera vez en «Donkey Kong».', 'Mario'], ['Juego de encajar piezas que caen, creado por Alekséi Pázhitnov en 1984.', 'Tetris'], ['Reino en el que transcurren muchos de los juegos de «The Legend of Zelda».', 'Hyrule']),
   deEjemplo('Geografía', ['Río que pasa por Zaragoza y desemboca en el Mediterráneo.', 'El Ebro'], ['Capital de Australia.', 'Canberra'], ['El lago más profundo del mundo.', 'El Baikal']),
   deEjemplo('Música', ['Grupo de Liverpool formado por John, Paul, George y Ringo.', 'The Beatles'], ['Cantante de «Malamente» y «Despechá».', 'Rosalía'], ['Compositor de «Las cuatro estaciones».', 'Antonio Vivaldi'])
-] }, { tipo: 'pregunta', nombre: '', ...casilla(500, 'Año en el que el ser humano pisó la Luna por primera vez.', '1969') },
-  { tipo: 'final', nombre: 'Ciencia', ...casilla(300, 'Elemento químico cuyo símbolo es la W.', 'El wolframio, también llamado tungsteno') }] } };
+] }, { tipo: 'pregunta', nombre: 'Adivina la película', ...casilla(500, '', 'Forrest Gump'), presenta: true, laminas: ['Se estrenó en 1994.', 'El protagonista cruza Estados Unidos corriendo.', 'Cuenta su vida sentado en un banco, con una caja de bombones.'].map(lamina) },
+  { tipo: 'final', nombre: 'Ciencia', ...casilla(300, 'Elemento químico cuyo símbolo es la W.', 'El wolframio, también llamado tungsteno') },
+  { tipo: 'pregunta', nombre: 'Desempate', ...casilla(200, 'Número de teclas de un piano.', '88'), modo: 'escrito', reserva: true }].map(completar) } };
 
 /** Una prueba vacía. El segundo tablero vale el doble que el primero, y así. */
-const prueba = (tipo, vez) => ({ tipo, nombre: '', ...(tipo === 'tablero' ? { categorias: Array.from({ length: 5 }, () => ({ nombre: '', casillas: [1, 2, 3, 4, 5].map(n => casilla(n * 100 * vez)) })) } : casilla(500)) });
+const prueba = (tipo, vez) => completar({ tipo, nombre: '', ...(tipo === 'tablero' ? { categorias: Array.from({ length: 5 }, () => ({ nombre: '', casillas: [1, 2, 3, 4, 5].map(n => casilla(n * 100 * vez)) })) } : casilla(500)) });
 
-export const llena = c => !!(c.texto || c.imagen);
-// las preguntas sueltas y las finales guardan sus datos igual que una casilla; en la final, el valor es lo que puede apostar quien no tenga tanto
+export const llena = c => c.presenta ? c.laminas.some(llena) : !!(c.texto || c.imagen);
+// las preguntas sueltas y las finales guardan sus datos igual que una casilla; con apuesta, el valor es lo que puede apostar quien no tenga tanto
 const pistas = p => p.tipo === 'tablero' ? p.categorias.flatMap(c => c.casillas) : [p];
 const todas = datos => datos.pruebas.flatMap(pistas);
-export const imagenesDe = pruebas => pruebas.flatMap(pistas).map(x => x.imagen).filter(Boolean);
+const conImagen = pruebas => pruebas.flatMap(pistas).flatMap(x => [x, ...(x.laminas || [])]).filter(x => x.imagen);
+export const imagenesDe = pruebas => conImagen(pruebas).map(x => x.imagen);
 
-/** enUso(): las imágenes de la partida en marcha, que no se pueden borrar. enPantalla(): la que se está viendo. */
-export function abrirConcursos({ ruta, bd, usuario, Fallo, enUso, enPantalla }) {
+/** enUso(): las imágenes de la partida en marcha, que no se pueden borrar. seVe(yo, id): si esa persona puede ver ahora esa imagen. */
+export function abrirConcursos({ ruta, bd, usuario, Fallo, enUso, seVe }) {
   bd.crear(`
     CREATE TABLE IF NOT EXISTS concursos (id INTEGER PRIMARY KEY, autor INTEGER NOT NULL, nombre TEXT NOT NULL, compartido INTEGER NOT NULL DEFAULT 0, datos TEXT NOT NULL, cambiado INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS imagenes (id INTEGER PRIMARY KEY, concurso INTEGER NOT NULL, autor INTEGER NOT NULL, tipo TEXT NOT NULL, trozos INTEGER NOT NULL, tam INTEGER NOT NULL, creada INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS trozos (imagen INTEGER NOT NULL, i INTEGER NOT NULL, datos TEXT NOT NULL, PRIMARY KEY (imagen, i));
   `);
-  const abierto = c => c && { ...c, datos: JSON.parse(c.datos) };
+  const abierto = c => { if (!c) return c; const datos = JSON.parse(c.datos); datos.pruebas.forEach(completar); return { ...c, datos }; };
   const busca = id => id === 0 ? EJEMPLO : abierto(bd.uno('SELECT * FROM concursos WHERE id = ?', id));
   const mio = (yo, id) => { const c = busca(id); if (!c || c.autor !== yo.id) throw new Fallo(404, 'Ese concurso no existe o no es tuyo.'); return c; };
   const visible = (yo, id) => { const c = busca(id); if (!c || !(c.compartido || c.autor === yo.id)) throw new Fallo(404, 'Ese concurso no existe o no está compartido.'); return c; };
@@ -50,7 +58,7 @@ export function abrirConcursos({ ruta, bd, usuario, Fallo, enUso, enPantalla }) 
   const quita = id => { bd.haz('DELETE FROM trozos WHERE imagen = ?', id); bd.haz('DELETE FROM imagenes WHERE id = ?', id); };
   /** Borra las imágenes que ya no usa nadie. Las recién subidas se respetan: puede que aún no estén puestas. */
   function limpiar() {
-    const usadas = new Set(enUso()); for (const c of bd.todos('SELECT datos FROM concursos')) for (const x of todas(JSON.parse(c.datos))) if (x.imagen) usadas.add(x.imagen);
+    const usadas = new Set(enUso()); for (const c of bd.todos('SELECT datos FROM concursos')) for (const i of imagenesDe(JSON.parse(c.datos).pruebas)) usadas.add(i);
     for (const i of bd.todos('SELECT id FROM imagenes WHERE creada < ?', Date.now() - HORA)) if (!usadas.has(i.id)) quita(i.id);
   }
   limpiar();
@@ -65,7 +73,7 @@ export function abrirConcursos({ ruta, bd, usuario, Fallo, enUso, enPantalla }) 
   ruta('GET', '/concurso/:n', 1, ({ yo }, id) => { const c = mio(yo, id); return { id, nombre: c.nombre, compartido: !!c.compartido, restar: c.datos.restar, pruebas: c.datos.pruebas }; });
   ruta('POST', '/concurso/:n/duplicar', 1, ({ yo }, id) => bd.junto(() => {
     const c = visible(yo, id), datos = structuredClone(c.datos), nuevo = crea(yo, texto('Copia de ' + c.nombre, MAX.nombre), datos);
-    for (const x of todas(datos)) if (x.imagen) {
+    for (const x of conImagen(datos.pruebas)) {
       const i = bd.uno('SELECT * FROM imagenes WHERE id = ?', x.imagen); if (!i) { x.imagen = null; continue; }
       if (ocupa(yo) + i.tam > MAX.porPersona) throw new Fallo(409, 'No te queda sitio para más imágenes. Borra algún concurso.');
       x.imagen = Number(bd.haz('INSERT INTO imagenes (concurso, autor, tipo, trozos, tam, creada) VALUES (?, ?, ?, ?, ?, ?)', nuevo, yo.id, i.tipo, i.trozos, i.tam, Date.now()).lastInsertRowid);
@@ -84,11 +92,12 @@ export function abrirConcursos({ ruta, bd, usuario, Fallo, enUso, enPantalla }) 
   const edita = (camino, f) => ruta('POST', '/concurso/:n' + camino, 1, ({ yo, d }, id) => { const c = mio(yo, id), r = f(c, d); guarda(c); return { ok: true, ...r }; });
   const laPrueba = (c, d, ...tipos) => { const p = c.datos.pruebas[entero(d.p, 0, c.datos.pruebas.length - 1, 'La prueba')]; if (tipos.length && !tipos.includes(p.tipo)) throw new Fallo(400, 'Esa prueba no es de ese tipo.'); return p; };
   const tablero = (camino, f) => edita(camino, (c, d) => f(c, d, laPrueba(c, d, 'tablero').categorias));
-  const pista = (c, d) => {
-    const imagen = d.imagen ?? null;
-    if (imagen !== null) { const i = Number.isInteger(imagen) && bd.uno('SELECT * FROM imagenes WHERE id = ? AND concurso = ?', imagen, c.id); if (!i || !entera(i)) throw new Fallo(400, 'La imagen no ha llegado entera. Súbela otra vez.'); }
-    return { valor: entero(d.valor, 0, MAX.valor, 'El valor'), texto: texto(d.texto, MAX.texto), respuesta: texto(d.respuesta, MAX.respuesta), imagen };
+  const imagenDe = (c, d) => {
+    const imagen = d.imagen ?? null; if (imagen === null) return null;
+    const i = Number.isInteger(imagen) && bd.uno('SELECT * FROM imagenes WHERE id = ? AND concurso = ?', imagen, c.id); if (!i || !entera(i)) throw new Fallo(400, 'La imagen no ha llegado entera. Súbela otra vez.');
+    return imagen;
   };
+  const pista = (c, d) => ({ valor: entero(d.valor, 0, MAX.valor, 'El valor'), texto: texto(d.texto, MAX.texto), respuesta: texto(d.respuesta, MAX.respuesta), imagen: imagenDe(c, d) });
   edita('/ajustes', (c, d) => {
     if ('nombre' in d) { const n = texto(d.nombre, MAX.nombre); if (!n) throw new Fallo(400, 'El concurso necesita un nombre.'); c.nombre = n; }
     if ('compartido' in d) c.compartido = !!d.compartido;
@@ -97,12 +106,26 @@ export function abrirConcursos({ ruta, bd, usuario, Fallo, enUso, enPantalla }) 
   edita('/prueba/nueva', (c, d) => {
     const ps = c.datos.pruebas; if (!Object.hasOwn(TITULO, d.tipo)) throw new Fallo(400, 'Ese tipo de prueba no existe.');
     if (ps.length >= MAX.pruebas) throw new Fallo(409, `Un concurso puede tener ${MAX.pruebas} pruebas como mucho.`);
-    const i = d.tipo !== 'final' && ps.at(-1).tipo === 'final' ? ps.length - 1 : ps.length; // la final se queda al final
+    const u = ps.findLastIndex(p => !p.reserva), i = d.tipo !== 'final' && ps[u]?.tipo === 'final' ? u : ps.length; // la final se queda al final
     ps.splice(i, 0, prueba(d.tipo, ps.filter(p => p.tipo === 'tablero').length + 1)); return { p: i };
   });
   edita('/prueba/nombre', (c, d) => { laPrueba(c, d).nombre = texto(d.nombre, MAX.categoria); });
   edita('/prueba/mover', (c, d) => { const p = laPrueba(c, d), a = entero(d.a, 0, c.datos.pruebas.length - 1, 'El sitio'); c.datos.pruebas.splice(d.p, 1); c.datos.pruebas.splice(a, 0, p); });
   edita('/prueba/borrar', (c, d) => { laPrueba(c, d); if (c.datos.pruebas.length === 1) throw new Fallo(409, 'El concurso necesita al menos una prueba.'); c.datos.pruebas.splice(d.p, 1); });
+  edita('/prueba/modo', (c, d) => {
+    const p = laPrueba(c, d, 'pregunta', 'final');
+    if ('modo' in d) { if (!MODOS.includes(d.modo)) throw new Fallo(400, 'Esa forma de responder no existe.'); p.modo = d.modo; }
+    if ('presenta' in d) p.presenta = !!d.presenta;
+    if ('reserva' in d) { if (p.tipo === 'final') throw new Fallo(400, 'La final no puede estar en reserva.'); p.reserva = !!d.reserva; }
+  });
+  /* las diapositivas de una presentación: imagen, texto o las dos cosas */
+  const laminas = (camino, f) => edita('/lamina' + camino, (c, d) => f(laPrueba(c, d, 'pregunta', 'final').laminas, d, c));
+  const cual = (ls, i) => entero(i, 0, ls.length - 1, 'La diapositiva');
+  const deLamina = (c, d) => { const l = { texto: texto(d.texto, MAX.texto), imagen: imagenDe(c, d) }; if (!llena(l)) throw new Fallo(400, 'La diapositiva necesita una imagen o un texto.'); return l; };
+  laminas('/nueva', (ls, d, c) => { if (ls.length >= MAX.laminas) throw new Fallo(409, `Una presentación puede tener ${MAX.laminas} diapositivas como mucho.`); ls.push(deLamina(c, d)); });
+  laminas('/cambiar', (ls, d, c) => { ls[cual(ls, d.i)] = deLamina(c, d); });
+  laminas('/mover', (ls, d) => { cual(ls, d.i); cual(ls, d.a); ls.splice(d.a, 0, ...ls.splice(d.i, 1)); });
+  laminas('/borrar', (ls, d) => { ls.splice(cual(ls, d.i), 1); });
   edita('/pregunta', (c, d) => { Object.assign(laPrueba(c, d, 'pregunta', 'final'), pista(c, d)); });
   tablero('/tamano', (c, d, cs) => {
     const n = entero(d.categorias, 1, MAX.lado, 'Las categorías'), f = entero(d.filas, 1, MAX.lado, 'Las filas');
@@ -134,10 +157,10 @@ export function abrirConcursos({ ruta, bd, usuario, Fallo, enUso, enPantalla }) 
     bd.haz('INSERT OR IGNORE INTO trozos VALUES (?, ?, ?)', id, d.i, d.datos);
     return { ok: true };
   });
-  // solo la ve quien la subió, o todos mientras está en pantalla: así nadie la adelanta
+  // solo la ve quien la subió, el host que la está jugando, o todos mientras está en pantalla: así nadie la adelanta
   ruta('GET', '/imagen/:n', 1, ({ yo }, id) => {
     const i = bd.uno('SELECT * FROM imagenes WHERE id = ?', id);
-    if (!i || !entera(i) || (i.autor !== yo.id && enPantalla() !== id)) throw new Fallo(404, 'Esa imagen no está disponible.');
+    if (!i || !entera(i) || (i.autor !== yo.id && !seVe(yo.id, id))) throw new Fallo(404, 'Esa imagen no está disponible.');
     return { tipo: i.tipo, datos: bd.todos('SELECT datos FROM trozos WHERE imagen = ? ORDER BY i', id).map(t => t.datos).join('') };
   });
 
@@ -145,6 +168,9 @@ export function abrirConcursos({ ruta, bd, usuario, Fallo, enUso, enPantalla }) 
   return (yo, id) => {
     const c = visible(yo, id), pruebas = structuredClone(c.datos.pruebas).filter(p => pistas(p).some(llena)); // las vacías no se juegan
     if (!pruebas.length) throw new Fallo(409, 'Ese concurso todavía no tiene ninguna pista.');
-    return { id, nombre: c.nombre, restar: c.datos.restar, pruebas };
+    for (const p of pruebas) if (p.presenta) p.laminas = p.laminas.filter(llena);
+    const [orden, reserva] = [false, true].map(r => pruebas.filter(p => !!p.reserva === r));
+    if (!orden.length) throw new Fallo(409, 'Ese concurso solo tiene preguntas en reserva.');
+    return { id, nombre: c.nombre, restar: c.datos.restar, pruebas: orden, reserva };
   };
 }

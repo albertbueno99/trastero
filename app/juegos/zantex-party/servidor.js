@@ -1,7 +1,7 @@
 /* Zantex Party, concurso de preguntas con una sola sala. Las reglas y la respuesta secreta viven aquí;
    la página solo pinta lo que le toca ver a cada uno. La partida se guarda en cada cambio,
    así que sobrevive a un reinicio del servidor. */
-import { abrirConcursos, imagenesDe, llena, TITULO } from './concursos.js';
+import { abrirConcursos, completar, imagenesDe, llena, TITULO } from './concursos.js';
 
 // los mismos emotes que Kofufu: los dibuja /kofufu/emotes.js
 const EMOTES = { propios: ['corazones', 'tiro', 'llorar', 'risa', 'fuego', 'fiesta'], contra: ['disparo', 'tomate', 'bofetada', 'bomba', 'beso', 'corona'] };
@@ -10,34 +10,46 @@ const ESPERA_EMOTE = 1500, MAX_AJUSTE = 100000, MAX_RESPUESTA = 150;
 export default function ({ ruta, bd, emitir, conectados, usuario, Fallo }) {
   /* fases. Al elegir concurso empieza la primera prueba y, tras la última, llega el fin.
      tablero:  tablero → leyendo → abierta ⇄ turno → resuelta → tablero
-     pregunta: leyendo → abierta ⇄ turno → resuelta
-     final:    apuestas → respuestas → revelar (uno a uno, de menos a más puntos) → resuelta */
+     Las preguntas sueltas y la final, según cómo se respondan:
+     pulsador: leyendo → abierta ⇄ turno → resuelta
+     escrito:  respuestas → revelar (uno a uno, de menos a más puntos) → resuelta
+     apuesta:  apuestas → respuestas → revelar → resuelta
+     libre:    libre → resuelta (si hay respuesta que enseñar)
+     Una pregunta en reserva se juega aparte: en `vuelta` queda guardado dónde estaba el concurso. */
   const nueva = () => ({ presentador: null, concurso: null, prueba: 0, puntos: new Map(), hechas: new Set(), fase: 'eleccion', pista: null, turno: null, fallado: new Set(), acierto: null, historial: [],
-    apuestas: new Map(), respuestas: new Map(), orden: [], veredictos: new Map(), destapado: false });
+    lamina: 0, apuestas: new Map(), respuestas: new Map(), orden: [], veredictos: new Map(), destapado: false, vuelta: null, usadas: new Set() });
   bd.crear('CREATE TABLE IF NOT EXISTS sala (id INTEGER PRIMARY KEY, datos TEXT NOT NULL)');
-  const MAPAS = ['puntos', 'apuestas', 'respuestas', 'veredictos'], CONJUNTOS = ['hechas', 'fallado'];
+  const MAPAS = ['puntos', 'apuestas', 'respuestas', 'veredictos'], CONJUNTOS = ['hechas', 'fallado', 'usadas'];
+  // lo que es de la prueba en marcha, y no de toda la partida
+  const DE_PRUEBA = ['fase', 'pista', 'turno', 'acierto', 'lamina', 'orden', 'destapado', 'hechas', 'fallado', 'apuestas', 'respuestas', 'veredictos'];
+  const plano = (o, claves = Object.keys(o)) => Object.fromEntries(claves.map(k => [k, MAPAS.includes(k) || CONJUNTOS.includes(k) ? [...o[k]] : o[k]]));
+  const vivo = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, MAPAS.includes(k) ? new Map(v) : CONJUNTOS.includes(k) ? new Set(v) : v]));
   function recuperar() {
     try {
-      const d = JSON.parse(bd.uno('SELECT datos FROM sala WHERE id = 1').datos), r = { ...nueva(), ...d };
-      for (const k of MAPAS) r[k] = new Map(d[k]); for (const k of CONJUNTOS) r[k] = new Set(d[k]);
+      const r = { ...nueva(), ...vivo(JSON.parse(bd.uno('SELECT datos FROM sala WHERE id = 1').datos)) };
       if (r.concurso?.categorias) { r.concurso.pruebas = [{ tipo: 'tablero', nombre: '', categorias: r.concurso.categorias }]; delete r.concurso.categorias; } // partidas de cuando solo había un tablero
+      if (r.concurso) { r.concurso.pruebas.forEach(completar); r.concurso.reserva ||= []; }
       return r;
     } catch { return nueva(); }
   }
   let s = recuperar(), version = Date.now(); // la versión sirve para que la página descarte respuestas viejas
 
-  const prueba = () => s.concurso?.pruebas[s.prueba] || null, esTablero = () => prueba()?.tipo === 'tablero', esFinal = () => prueba()?.tipo === 'final';
+  const prueba = () => (s.vuelta ? s.concurso.reserva[s.vuelta.n] : s.concurso?.pruebas[s.prueba]) || null, esTablero = () => prueba()?.tipo === 'tablero';
+  const modo = () => esTablero() ? 'pulsador' : prueba()?.modo, porEscrito = () => ['escrito', 'apuesta'].includes(modo());
   const titulo = p => p.nombre || TITULO[p.tipo];
   // las casillas van numeradas por columnas: n = categoría × filas + fila
   const filas = () => prueba().categorias[0].casillas.length;
   const casilla = n => prueba().categorias[Math.floor(n / filas())]?.casillas[n % filas()];
-  /** La pista que está en pantalla, sea de un tablero, suelta o de la final. */
+  /** La pista que se está jugando, sea de un tablero, suelta o de la final. */
   const actual = () => ['eleccion', 'tablero', 'apuestas', 'fin'].includes(s.fase) ? null : esTablero() ? casilla(s.pista) : prueba();
+  /** Lo que se ve de ella: el texto y la imagen, o la diapositiva por la que va el host. */
+  const enPantalla = () => { const x = actual(); return x?.presenta ? x.laminas[s.lamina] : x; };
   const terminado = () => s.fase === 'fin' || s.fase === 'tablero' && prueba().categorias.every((c, i) => c.casillas.every((x, f) => !llena(x) || s.hechas.has(i * filas() + f)));
 
-  const preparar = abrirConcursos({ ruta, bd, usuario, Fallo, enUso: () => s.concurso ? imagenesDe(s.concurso.pruebas) : [], enPantalla: () => actual()?.imagen ?? null });
+  const enUso = () => s.concurso ? imagenesDe([...s.concurso.pruebas, ...s.concurso.reserva]) : [];
+  const preparar = abrirConcursos({ ruta, bd, usuario, Fallo, enUso, seVe: (yo, id) => enPantalla()?.imagen === id || yo === s.presentador && enUso().includes(id) });
 
-  const guardar = () => bd.haz('INSERT INTO sala VALUES (1, ?) ON CONFLICT DO UPDATE SET datos = excluded.datos', JSON.stringify({ ...s, ...Object.fromEntries([...MAPAS, ...CONJUNTOS].map(k => [k, [...s[k]]])) }));
+  const guardar = () => bd.haz('INSERT INTO sala VALUES (1, ?) ON CONFLICT DO UPDATE SET datos = excluded.datos', JSON.stringify(plano(s)));
   const cambio = () => { version++; guardar(); emitir({ version }); return { ok: true }; };
   const manda = yo => { if (s.presentador !== yo.id) throw new Fallo(403, 'Eso solo lo hace el host.'); };
   const enFase = (...f) => { if (!f.includes(s.fase)) throw new Fallo(409, 'Ahora no toca eso.'); };
@@ -50,38 +62,45 @@ export default function ({ ruta, bd, emitir, conectados, usuario, Fallo }) {
   }
 
   const tope = id => Math.max(s.puntos.get(id), prueba().valor); // nadie se queda sin poder apostar por ir perdiendo
-  /** Lo que se puede ver de la final: lo de cada uno es secreto hasta que le toca destaparse. */
+  /** Lo que gana o pierde cada uno al destaparse. Sin apuesta, quien no contesta no pierde nada. */
+  const premio = (id, bien) => modo() === 'apuesta' ? (s.apuestas.get(id) || 0) * (bien ? 1 : -1) : bien ? prueba().valor : s.concurso.restar && s.respuestas.get(id)?.texto ? -prueba().valor : 0;
+  /** Lo que se puede ver cuando se responde por escrito: lo de cada uno es secreto hasta que le toca destaparse. */
   function verFinal(yo) {
     const visibles = s.orden.slice(0, s.fase === 'resuelta' ? undefined : s.veredictos.size + (s.destapado ? 0 : 1));
     return {
-      ...(s.puntos.has(yo) ? { tope: tope(yo), apuesta: s.apuestas.get(yo) ?? null, respuesta: s.respuestas.get(yo)?.texto || '', enviada: !!s.respuestas.get(yo)?.listo } : {}),
+      ...(s.puntos.has(yo) ? { ...(modo() === 'apuesta' ? { tope: tope(yo), apuesta: s.apuestas.get(yo) ?? null } : {}), respuesta: s.respuestas.get(yo)?.texto || '', enviada: !!s.respuestas.get(yo)?.listo } : {}),
       quedan: s.orden.length - visibles.length,
-      destapes: visibles.map(id => ({ id, respuesta: s.respuestas.get(id)?.texto || '', ...(s.veredictos.has(id) ? { bien: s.veredictos.get(id), apuesta: s.apuestas.get(id) || 0 } : {}) }))
+      destapes: visibles.map(id => ({ id, respuesta: s.respuestas.get(id)?.texto || '', ...(s.veredictos.has(id) ? { bien: s.veredictos.get(id), puntos: premio(id, s.veredictos.get(id)) } : {}) }))
     };
   }
 
   ruta('GET', '/estado', 1, ({ yo }) => {
-    const con = conectados(), k = s.concurso, p = prueba(), x = actual(), presento = yo.id === s.presentador, sigue = k?.pruebas[s.prueba + 1];
+    const con = conectados(), k = s.concurso, p = prueba(), x = actual(), v = enPantalla(), presento = yo.id === s.presentador, sigue = s.vuelta ? null : k?.pruebas[s.prueba + 1];
     return {
       version, fase: s.fase, terminado: terminado(),
       concurso: k && { nombre: k.nombre, restar: k.restar, pruebas: k.pruebas.length },
-      prueba: p && { n: s.prueba + 1, tipo: p.tipo, titulo: titulo(p), sigue: sigue ? titulo(sigue) : null, ...(p.tipo === 'tablero' ? { categorias: p.categorias.map((c, i) => ({ nombre: c.nombre, casillas: c.casillas.map((y, f) => ({ valor: y.valor, libre: llena(y) && !s.hechas.has(i * filas() + f) })) })) } : {}) },
+      prueba: p && { n: s.prueba + 1, tipo: p.tipo, modo: modo(), titulo: titulo(p), clase: TITULO[p.tipo], aparte: !!s.vuelta, sigue: sigue ? titulo(sigue) : null, ...(p.tipo === 'tablero' ? { categorias: p.categorias.map((c, i) => ({ nombre: c.nombre, casillas: c.casillas.map((y, f) => ({ valor: y.valor, libre: llena(y) && !s.hechas.has(i * filas() + f) })) })) } : {}) },
       hechas: s.hechas.size,
       presentador: s.presentador && usuario(s.presentador), presente: con.includes(s.presentador),
       jugadores: [...s.puntos].map(([id, puntos]) => ({ usuario: usuario(id), puntos, conectado: con.includes(id), fallado: s.fallado.has(id), listo: s.fase === 'apuestas' ? s.apuestas.has(id) : s.fase === 'respuestas' && !!s.respuestas.get(id)?.listo })).filter(j => j.usuario),
       turno: s.turno, acierto: s.acierto,
-      final: esFinal() && s.fase !== 'fin' ? verFinal(yo.id) : null,
-      pista: x && { categoria: esTablero() ? p.categorias[Math.floor(s.pista / filas())].nombre : titulo(p), valor: esFinal() ? null : x.valor, texto: x.texto, imagen: x.imagen, ...(s.fase === 'resuelta' || presento ? { respuesta: x.respuesta } : {}) },
-      ...(presento ? { ultimo: s.historial.at(-1)?.texto || null } : {})
+      final: porEscrito() && s.fase !== 'fin' ? verFinal(yo.id) : null,
+      pista: x && { categoria: esTablero() ? p.categorias[Math.floor(s.pista / filas())].nombre : titulo(p), valor: ['apuesta', 'libre'].includes(modo()) ? null : x.valor, texto: v.texto, imagen: v.imagen, ...(s.fase === 'resuelta' || presento ? { respuesta: x.respuesta } : {}) },
+      ...(presento ? {
+        ultimo: s.historial.at(-1)?.texto || null, reserva: (k?.reserva || []).map((r, n) => ({ n, titulo: titulo(r), usada: s.usadas.has(n) })),
+        lamina: x?.presenta ? { n: s.lamina, de: x.laminas.length, luego: x.laminas[s.lamina + 1]?.imagen ?? null } : null
+      } : {})
     };
   });
 
+  /** Deja lista la prueba que toca, desde el principio. */
+  function arrancar() {
+    Object.assign(s, vivo(plano(nueva(), DE_PRUEBA)));
+    s.fase = esTablero() ? 'tablero' : { pulsador: 'leyendo', escrito: 'respuestas', apuesta: 'apuestas', libre: 'libre' }[modo()];
+  }
   /** Empieza la prueba número i, o acaba el concurso si ya no quedan. */
   function empezar(i) {
-    Object.assign(s, { pista: null, turno: null, acierto: null, orden: [], destapado: false });
-    for (const k of ['hechas', 'fallado', 'apuestas', 'respuestas', 'veredictos']) s[k].clear();
-    if (i >= s.concurso.pruebas.length) { s.fase = 'fin'; return; }
-    s.prueba = i; s.fase = { tablero: 'tablero', pregunta: 'leyendo', final: 'apuestas' }[prueba().tipo];
+    if (i < s.concurso.pruebas.length) { s.prueba = i; arrancar(); } else { arrancar(); s.fase = 'fin'; }
   }
   /** Alguien deja de jugar, porque se va o porque pasa a ser el host. */
   function fuera(id) {
@@ -112,7 +131,19 @@ export default function ({ ruta, bd, emitir, conectados, usuario, Fallo }) {
   });
 
   ruta('POST', '/preparar', 1, ({ yo, d }) => { manda(yo); enFase('eleccion'); s.concurso = preparar(yo, d.concurso); empezar(0); return cambio(); });
-  ruta('POST', '/siguiente', 1, ({ yo }) => { manda(yo); enFase(esTablero() ? 'tablero' : 'resuelta'); empezar(s.prueba + 1); return cambio(); });
+  ruta('POST', '/siguiente', 1, ({ yo }) => { manda(yo); enFase(esTablero() ? 'tablero' : 'resuelta', 'libre'); if (s.vuelta) throw new Fallo(409, 'Ahora no toca eso.'); empezar(s.prueba + 1); return cambio(); });
+  ruta('POST', '/aparte', 1, ({ yo, d }) => {
+    // las que están en reserva se pueden repetir, por si se lanza una sin querer
+    manda(yo); enFase('tablero', 'resuelta', 'fin'); if (s.vuelta) throw new Fallo(409, 'Termina antes la pregunta que está en marcha.');
+    if (!Number.isInteger(d.n) || !s.concurso.reserva[d.n]) throw new Fallo(400, 'Esa pregunta no está en reserva.');
+    s.vuelta = { n: d.n, ...plano(s, DE_PRUEBA) }; s.usadas.add(d.n); arrancar();
+    return cambio();
+  });
+  ruta('POST', '/lamina', 1, ({ yo, d }) => {
+    manda(yo); enFase('leyendo', 'abierta', 'turno', 'respuestas', 'libre', 'resuelta'); const x = actual();
+    if (!x.presenta || !Number.isInteger(d.n) || !x.laminas[d.n]) throw new Fallo(400, 'Esa diapositiva no existe.');
+    s.lamina = d.n; return cambio();
+  });
   ruta('POST', '/elegir', 1, ({ yo, d }) => {
     manda(yo); enFase('tablero');
     const x = Number.isInteger(d.n) && d.n >= 0 && casilla(d.n);
@@ -136,9 +167,11 @@ export default function ({ ruta, bd, emitir, conectados, usuario, Fallo }) {
     else { if (s.concurso.restar) sumar([id, -valor]); s.fallado.add(id); s.fase = [...s.puntos.keys()].every(j => s.fallado.has(j)) ? 'resuelta' : 'abierta'; }
     return cambio();
   });
-  ruta('POST', '/resolver', 1, ({ yo }) => { manda(yo); enFase('leyendo', 'abierta'); s.fase = 'resuelta'; return cambio(); });
+  ruta('POST', '/resolver', 1, ({ yo }) => { manda(yo); enFase('leyendo', 'abierta', 'libre'); s.fase = 'resuelta'; return cambio(); });
   ruta('POST', '/volver', 1, ({ yo }) => {
-    manda(yo); enFase('resuelta'); if (!esTablero()) throw new Fallo(409, 'Ahora no toca eso.');
+    manda(yo);
+    if (s.vuelta) { enFase('resuelta', 'libre'); const { n, ...antes } = s.vuelta; Object.assign(s, vivo(antes), { vuelta: null }); return cambio(); }
+    enFase('resuelta'); if (!esTablero()) throw new Fallo(409, 'Ahora no toca eso.');
     s.hechas.add(s.pista); s.pista = s.acierto = null; s.fallado.clear(); s.fase = 'tablero';
     if (terminado() && s.prueba === s.concurso.pruebas.length - 1) s.fase = 'fin';
     return cambio();
@@ -150,7 +183,7 @@ export default function ({ ruta, bd, emitir, conectados, usuario, Fallo }) {
     return cambio();
   });
 
-  /* ---------- la final: apuesta secreta, respuesta escrita y destape ---------- */
+  /* ---------- por escrito: apuesta secreta, si la hay, respuesta y destape ---------- */
   const juego = yo => { if (!s.puntos.has(yo.id)) throw new Fallo(403, 'Únete primero a la partida.'); };
   ruta('POST', '/apostar', 1, ({ yo, d }) => {
     juego(yo); enFase('apuestas');
@@ -173,8 +206,8 @@ export default function ({ ruta, bd, emitir, conectados, usuario, Fallo }) {
   ruta('POST', '/veredicto', 1, ({ yo, d }) => {
     manda(yo); enFase('revelar'); if (s.destapado) throw new Fallo(409, 'Ahora no toca eso.');
     if (typeof d.bien !== 'boolean') throw new Fallo(400, 'Falta decir si ha acertado.');
-    const id = s.orden[s.veredictos.size], n = Math.min(s.apuestas.get(id) || 0, Math.max(0, tope(id))); s.apuestas.set(id, n);
-    s.veredictos.set(id, d.bien); s.destapado = true; if (n) sumar([id, d.bien ? n : -n]);
+    const id = s.orden[s.veredictos.size]; s.apuestas.set(id, Math.min(s.apuestas.get(id) || 0, Math.max(0, tope(id)))); // por si le han quitado puntos después de apostar
+    s.veredictos.set(id, d.bien); s.destapado = true; const n = premio(id, d.bien); if (n) sumar([id, n]);
     return cambio();
   });
   ruta('POST', '/destapar', 1, ({ yo }) => {

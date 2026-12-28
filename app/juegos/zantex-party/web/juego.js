@@ -30,7 +30,7 @@ function clasificacion() {
 /** Quien se está destapando en la final: primero su respuesta y, ya juzgada, su apuesta. */
 function destape() {
   const d = e.final.destapes.at(-1), hecho = 'bien' in d;
-  return `<div class="pista ${hecho ? 'resuelta' : 'turno'}"><div class="dentro"><p class="de">${h(e.pista.texto || e.pista.categoria)}</p><p class="txt">${h(d.respuesta || 'Sin respuesta')}</p>${hecho ? `<p class="res">${d.apuesta ? (d.bien ? '+' : '−') + d.apuesta : '0'}</p>` : ''}</div><p class="estado">${conCara(d.id)} ${hecho ? (d.bien ? 'Acierta ' : 'Falla ') : ''}${nombre(d.id)}</p></div>`;
+  return `<div class="pista ${hecho ? 'resuelta' : 'turno'}"><div class="dentro"><p class="de">${h((!e.lamina && e.pista.texto) || e.pista.categoria)}</p><p class="txt">${h(d.respuesta || 'Sin respuesta')}</p>${hecho ? `<p class="res">${d.puntos ? (d.puntos > 0 ? '+' : '−') + Math.abs(d.puntos) : '0'}</p>` : ''}</div><p class="estado">${conCara(d.id)} ${hecho ? (d.bien ? 'Acierta ' : 'Falla ') : ''}${nombre(d.id)}</p></div>`;
 }
 
 /* ---------- imágenes: llegan por la API y se guardan para no pedirlas dos veces ---------- */
@@ -62,7 +62,7 @@ function escena(presento) {
   if (e.fase === 'eleccion') return eleccion(presento);
   if (e.fase === 'fin') return e.jugadores.length ? final() : '<div class="espera"><p>Fin</p></div>';
   if (e.terminado && e.jugadores.length) return e.prueba.sigue ? clasificacion() : final();
-  if (e.fase === 'apuestas') return `<div class="pista abierta"><div class="dentro"><p class="de">Final</p>${e.prueba.titulo === 'Final' ? '' : `<p class="txt">${h(e.prueba.titulo)}</p>`}</div><p class="estado">Apuestas abiertas</p></div>`;
+  if (e.fase === 'apuestas') return `<div class="pista abierta"><div class="dentro">${e.prueba.titulo === e.prueba.clase ? '' : `<p class="de">${e.prueba.clase}</p>`}<p class="txt">${h(e.prueba.titulo)}</p></div><p class="estado">Apuestas abiertas</p></div>`;
   if (e.fase === 'revelar') return destape();
   if (!e.pista) {
     const cs = e.prueba.categorias, filas = cs[0].casillas.length;
@@ -71,10 +71,10 @@ function escena(presento) {
       return `<button type="button" data-a="elegir" data-n="${i * filas + f}" aria-label="${h(c.nombre)}, ${x.valor}${x.libre ? '' : ', no disponible'}" class="${x.libre ? '' : 'hecha'}"${x.libre && presento ? '' : ' disabled'}>${x.valor}</button>`;
     }).join('')).join('')}</div>`;
   }
-  const aciertan = e.prueba.tipo === 'final' ? e.final.destapes.filter(d => d.bien && jugador(d.id)).map(d => jugador(d.id).usuario.nombre) : [];
-  const estado = aciertan.length ? `${aciertan.length > 1 ? 'Aciertan' : 'Acierta'} ${h(lista(aciertan))}` : { respuestas: 'Respuestas abiertas', leyendo: 'Pulsadores cerrados', abierta: 'Pulsadores abiertos', turno: `${conCara(e.turno)} Responde ${nombre(e.turno)}`, resuelta: e.acierto ? `${conCara(e.acierto)} Acierta ${nombre(e.acierto)}` : 'Nadie ha acertado' }[e.fase];
+  const aciertan = e.final ? e.final.destapes.filter(d => d.bien && jugador(d.id)).map(d => jugador(d.id).usuario.nombre) : [];
+  const estado = aciertan.length ? `${aciertan.length > 1 ? 'Aciertan' : 'Acierta'} ${h(lista(aciertan))}` : { respuestas: 'Respuestas abiertas', leyendo: 'Pulsadores cerrados', abierta: 'Pulsadores abiertos', turno: `${conCara(e.turno)} Responde ${nombre(e.turno)}`, resuelta: e.acierto ? `${conCara(e.acierto)} Acierta ${nombre(e.acierto)}` : e.prueba.modo === 'libre' ? '' : 'Nadie ha acertado' }[e.fase];
   const respuesta = e.fase === 'resuelta' && e.pista.respuesta ? `<p class="res">${h(e.pista.respuesta)}</p>` : '';
-  return `<div class="pista ${e.fase === 'respuestas' ? 'abierta' : e.fase}${e.pista.imagen ? ' con-foto' : ''}"><div class="dentro"><p class="de">${h([e.pista.categoria, e.pista.valor].filter(x => x || x === 0).join(' · '))}</p>${e.pista.imagen ? imagen(e.pista.imagen) : ''}${e.pista.texto ? `<p class="txt">${h(e.pista.texto)}</p>` : ''}${respuesta}</div><p class="estado">${estado}</p></div>`;
+  return `<div class="pista ${e.fase === 'respuestas' ? 'abierta' : e.fase}${e.pista.imagen ? ' con-foto' : ''}"><div class="dentro"><p class="de">${h([e.pista.categoria, e.pista.valor].filter(x => x || x === 0).join(' · '))}</p>${e.pista.imagen ? imagen(e.pista.imagen) : ''}${e.pista.texto ? `<p class="txt">${h(e.pista.texto)}</p>` : ''}${respuesta}</div>${estado ? `<p class="estado">${estado}</p>` : ''}</div>`;
 }
 
 /** La barra de abajo: a un lado la respuesta, si toca, y al otro las acciones. Lo que se usa poco está en las opciones. */
@@ -83,31 +83,34 @@ function mando(presento, juego) {
   if (presento) {
     const puntos = e.jugadores.length ? '<button type="button" class="sec" id="puntos">Puntos</button>' : '';
     const chuleta = `<small>Respuesta</small><b>${h(e.pista?.respuesta || 'Sin escribir')}</b>`;
-    const sigue = boton('siguiente', e.prueba?.sigue ? 'Siguiente' : 'Terminar');
+    const sigue = e.prueba?.aparte ? boton('volver', 'Volver al concurso') : boton('siguiente', e.prueba?.sigue ? 'Siguiente' : 'Terminar');
+    const reserva = e.reserva.length && !e.prueba?.aparte ? '<button type="button" class="sec" id="reserva">En reserva</button>' : '';
+    const l = e.lamina, pasa = l ? `<div class="cuenta">${boton('lamina', Dib.atras, 'sec', `data-n="${l.n - 1}" aria-label="Diapositiva anterior"${l.n ? '' : ' disabled'}`)}<b>${l.n + 1} / ${l.de}</b>${boton('lamina', Dib.sigue, 'sec', `data-n="${l.n + 1}" aria-label="Diapositiva siguiente"${l.n < l.de - 1 ? '' : ' disabled'}`)}</div>` : '';
     return {
       eleccion: () => barra('', '<a class="btn sec" href="#concursos">Crear o editar concursos</a>', '<a class="btn sec" href="#pantalla" target="_blank" rel="noopener">Abrir pantalla para la tele</a>'),
-      tablero: () => barra('', puntos, e.terminado ? sigue : ''),
+      tablero: () => barra('', reserva, puntos, e.terminado ? sigue : ''),
       apuestas: () => barra('', puntos, boton('cerrar', 'Enseñar pista')),
-      respuestas: () => barra(chuleta, puntos, boton('cerrar', 'Cerrar respuestas')),
+      respuestas: () => barra(chuleta, pasa, puntos, boton('cerrar', 'Cerrar respuestas')),
       revelar: () => 'bien' in e.final.destapes.at(-1) ? barra(chuleta, puntos, boton('destapar', e.final.quedan ? 'Siguiente' : 'Ver respuesta')) : barra(chuleta, boton('veredicto', 'Fallo', 'mal', 'data-bien="0"'), boton('veredicto', 'Acierto', 'bien', 'data-bien="1"')),
-      fin: () => barra('', puntos, boton('reiniciar', 'Partida nueva')),
-      leyendo: () => barra(chuleta, puntos, boton('resolver', 'Enseñar respuesta', 'sec'), boton('abrir', 'Abrir pulsadores')),
-      abierta: () => barra(chuleta, puntos, boton('resolver', 'Nadie la sabe', 'sec')),
-      turno: () => barra(chuleta, boton('juzgar', 'Fallo', 'mal', 'data-bien="0"'), boton('juzgar', 'Acierto', 'bien', 'data-bien="1"')),
-      resuelta: () => barra('', puntos, e.prueba.tipo === 'tablero' ? boton('volver', 'Volver al tablero') : sigue)
+      libre: () => barra(e.pista?.respuesta ? chuleta : '', pasa, puntos, e.pista?.respuesta ? boton('resolver', 'Enseñar respuesta', 'sec') : '', sigue),
+      fin: () => barra('', reserva, puntos, boton('reiniciar', 'Partida nueva')),
+      leyendo: () => barra(chuleta, pasa, puntos, boton('resolver', 'Enseñar respuesta', 'sec'), boton('abrir', 'Abrir pulsadores')),
+      abierta: () => barra(chuleta, pasa, puntos, boton('resolver', 'Nadie la sabe', 'sec')),
+      turno: () => barra(chuleta, pasa, boton('juzgar', 'Fallo', 'mal', 'data-bien="0"'), boton('juzgar', 'Acierto', 'bien', 'data-bien="1"')),
+      resuelta: () => barra('', pasa, reserva, puntos, e.prueba.tipo === 'tablero' ? boton('volver', 'Volver al tablero') : sigue)
     }[e.fase]();
   }
   const relevo = e.presentador && e.presente ? '' : boton('presentar', 'Ser host', 'sec');
   if (!juego) return barra('', relevo, boton('unirse', 'Unirme'));
   if (e.fase === 'apuestas') return `<form class="papeleta" data-final="apostar"><label for="mia">Tu apuesta <small>Máximo ${e.final.tope}</small></label><div class="escribe"><input id="mia" type="number" inputmode="numeric" min="0" max="${e.final.tope}" step="1" required autocomplete="off"><button type="button" class="sec" data-cuanto="${Math.floor(e.final.tope / 2)}">Mitad</button><button type="button" class="sec" data-cuanto="${e.final.tope}">Todo</button></div><button type="submit">Apostar</button><p id="enviado" role="status"></p></form>${barra('', relevo)}`;
   if (e.fase === 'respuestas') return `<form class="papeleta" data-final="responder"><label for="mia">Tu respuesta</label><input id="mia" maxlength="150" autocomplete="off" enterkeyhint="send"><button type="submit">Enviar</button><p id="enviado" role="status"></p></form>${barra('', relevo)}`;
-  if (['tablero', 'eleccion', 'revelar', 'fin'].includes(e.fase) || e.prueba.tipo === 'final') return barra('', relevo);
+  if (['tablero', 'eleccion', 'revelar', 'fin'].includes(e.fase) || e.prueba.modo !== 'pulsador') return barra('', relevo);
   const mio = e.turno === yo.id, puede = e.fase === 'abierta' && !juego.fallado;
   const texto = mio ? 'Responde' : puede ? 'Pulsa' : juego.fallado ? 'Has fallado' : { turno: 'Se te han adelantado', leyendo: 'Espera' }[e.fase] || (e.acierto === yo.id ? 'Has acertado' : 'Resuelta');
   return `<button type="button" class="pulsador${mio ? ' mio' : ''}" data-a="pulsar"${puede ? '' : ' disabled'}>${texto}</button>${barra('', relevo)}`;
 }
 
-/* ---------- la final desde el móvil: apostar y responder ---------- */
+/* ---------- por escrito desde el móvil: apostar y responder ---------- */
 /** El formulario no se vuelve a pintar mientras se escribe; aquí se pone lo que ya había y si ha llegado. */
 function rellenar(nuevo) {
   const mia = $('#mia'); if (!mia || !e.final) return;
@@ -137,6 +140,12 @@ function pintarOpciones() {
   if (foco) $('#' + foco).focus();
 }
 function abrirOpciones(si) { $('#opciones').hidden = !si; $('#mas').setAttribute('aria-expanded', si); if (si && para !== null) abrirPanel(null); }
+
+/* ---------- preguntas en reserva ---------- */
+function abrirReserva() {
+  const d = dialogo('En reserva', `<div class="tipos">${e.reserva.map(r => `<button type="button" class="ficha" data-a="aparte" data-n="${r.n}"><b>${h(r.titulo)}</b>${r.usada ? '<small>Ya jugada</small>' : ''}${Dib.sigue}</button>`).join('')}</div>`);
+  d.addEventListener('click', ev => { if (ev.target.closest('[data-a]')) d.close(); });
+}
 
 /* ---------- puntos a mano ---------- */
 let puntos = null; // el diálogo, si está abierto
@@ -211,6 +220,7 @@ function pintar() {
   const ultimo = e.fase === 'revelar' && e.final.destapes.at(-1), destapa = ultimo && !('bien' in ultimo) ? ultimo.id : null;
   const ficha = (u, clase, dato) => `<li class="${clase}"><button type="button" data-j="${u.id}" data-panel="${u.id}"${participo() ? '' : ' disabled'} title="Emotes">${avatar(u)}${clase.startsWith('pres') ? `<div><span>${h(u.nombre)}</span>${dato}</div>` : `<span>${h(u.nombre)}</span>${dato}`}</button></li>`;
   pon($('#marcador'), (e.presentador ? ficha(e.presentador, e.presente ? 'pres' : 'pres fuera', '<small>Host</small>') : '') + [...e.jugadores].sort((a, b) => b.puntos - a.puntos).map(j => ficha(j.usuario, `${j.usuario.id === (e.turno ?? destapa) ? 'turno' : ''} ${j.fallado ? 'fallado' : ''} ${j.conectado ? '' : 'fuera'}`, `${j.listo ? svg('<path d="M5 12.500l4.600 4.600L19 7.500"/>', 'role="img" aria-label="Listo"') : ''}<b class="${j.puntos < 0 ? 'neg' : ''}">${j.puntos}</b>`)).join(''));
+  if (e.lamina?.luego && e.presentador?.id === yo.id) imagen(e.lamina.luego); // la siguiente, para que salga sin esperar
   pintarPanel(); pintarPuntos(); pintarOpciones();
 }
 
@@ -222,7 +232,7 @@ function sonar(antes, ahora) {
   if (antes.fase === ahora.fase && antes.turno === ahora.turno) return;
   const mio = ahora.turno === yo.id && antes.turno !== yo.id;
   if (!suena()) { if (mio) Sonido.miVoto(); else if (['abierta', 'apuestas', 'respuestas'].includes(ahora.fase) && jugador(yo.id) && navigator.vibrate) navigator.vibrate(40); return; }
-  if (ahora.fase === 'leyendo' || ahora.fase === 'apuestas') Sonido.emote('brillo');
+  if (['leyendo', 'apuestas', 'libre'].includes(ahora.fase)) Sonido.emote('brillo');
   else if (ahora.fase === 'turno') Sonido.voto(4);
   else if (ahora.fase === 'resuelta' && ahora.acierto) Sonido.gana();
   else if (antes.fase === 'turno') Sonido.empate();
@@ -235,7 +245,7 @@ async function refrescar() {
 }
 
 async function hacer(b) {
-  const a = b.dataset.a, datos = a === 'preparar' ? { concurso: +b.dataset.id } : a === 'elegir' ? { n: +b.dataset.n } : a === 'juzgar' || a === 'veredicto' ? { bien: b.dataset.bien === '1' } : {};
+  const a = b.dataset.a, datos = a === 'preparar' ? { concurso: +b.dataset.id } : ['elegir', 'aparte', 'lamina'].includes(a) ? { n: +b.dataset.n } : a === 'juzgar' || a === 'veredicto' ? { bien: b.dataset.bien === '1' } : {};
   if (b._ocupado) return; // un doble toque no cuenta dos veces
   if (a === 'siguiente' && e.fase === 'tablero' && !e.terminado && !await confirmar('Saltar a la siguiente prueba', 'Quedan casillas sin jugar.', 'Saltar')) return;
   const faltan = a === 'cerrar' ? e.jugadores.filter(j => j.conectado && !j.listo).map(j => j.usuario.nombre) : [];
@@ -245,6 +255,14 @@ async function hacer(b) {
   b._ocupado = true;
   try { await enviar(`/${JUEGO}/${a}`, datos); } catch (x) { avisar(x.message, true); } finally { b._ocupado = false; }
   refrescar();
+}
+
+/** Las flechas del teclado y los mandos de presentaciones pasan las diapositivas, también desde la pantalla de la tele. */
+function pasarLamina(ev) {
+  const mas = { ArrowRight: 1, PageDown: 1, ArrowLeft: -1, PageUp: -1 }[ev.key], l = e?.lamina;
+  if (!mas || !l || e.presentador?.id !== yo.id || ev.ctrlKey || ev.altKey || ev.metaKey || ev.target.matches?.('input, select, textarea')) return false;
+  const n = l.n + mas; if (n >= 0 && n < l.de && e.fase !== 'revelar') enviar(`/${JUEGO}/lamina`, { n }).then(refrescar, x => avisar(x.message, true));
+  return true;
 }
 
 (async () => {
@@ -264,6 +282,7 @@ async function hacer(b) {
     if (!$('#opciones').hidden && (b || !$('#opciones').contains(ev.target))) abrirOpciones(false);
     if (b?.dataset.cuanto) { $('#mia').value = b.dataset.cuanto; return; }
     if (b?.id === 'puntos') return abrirPuntos();
+    if (b?.id === 'reserva') return abrirReserva();
     if (b?.id === 'emotes') return abrirPanel(para === null ? yo.id : null);
     if (b?.dataset.emote) return mandarEmote(b.dataset.emote);
     if (b && 'panel' in b.dataset) return abrirPanel(+b.dataset.panel || null);
@@ -272,7 +291,7 @@ async function hacer(b) {
   document.addEventListener('click', ev => { const b = ev.target.closest('[data-a]'); if (b && !b.classList.contains('pulsador')) hacer(b); });
   // el pulsador salta al tocar, sin esperar a levantar el dedo; en el ordenador vale también el espacio
   document.addEventListener('pointerdown', ev => { const b = ev.target.closest('.pulsador:enabled'); if (b) hacer(b); });
-  document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && !$('#opciones').hidden) { abrirOpciones(false); return $('#mas').focus(); } if (ev.key === 'Escape' && para !== null) return abrirPanel(null); if (enEditor() || ev.target.closest?.('#panel, .cab, dialog')) return; const b = $('.pulsador:enabled'); if (b && !ev.repeat && (ev.code === 'Space' || (ev.key === 'Enter' && ev.target === b))) { ev.preventDefault(); hacer(b); } });
+  document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && !$('#opciones').hidden) { abrirOpciones(false); return $('#mas').focus(); } if (ev.key === 'Escape' && para !== null) return abrirPanel(null); if (enEditor() || ev.target.closest?.('#panel, .cab, dialog')) return; if (pasarLamina(ev)) return ev.preventDefault(); const b = $('.pulsador:enabled'); if (b && !ev.repeat && (ev.code === 'Space' || (ev.key === 'Enter' && ev.target === b))) { ev.preventDefault(); hacer(b); } });
   const cambiaVista = () => { concursos = null; para = null; pintar(); if (enEditor()) verEditor(); scrollTo(0, 0); };
   addEventListener('hashchange', cambiaVista); if (enEditor()) cambiaVista();
   const canal = new EventSource(`/api/${JUEGO}/eventos`);

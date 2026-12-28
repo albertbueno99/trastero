@@ -78,7 +78,7 @@ test('las pruebas se añaden, se ordenan y se borran', () => {
   haz(1, u + '/prueba/nombre', { p: 3, nombre: 'Historia' }); falla(400, () => haz(1, u + '/prueba/nueva', { tipo: 'toString' })); falla(400, () => haz(1, u + '/casilla', { p: 2, c: 0, f: 0, valor: 1 })); falla(400, () => haz(1, u + '/pregunta', { p: 0, valor: 1 }));
   haz(1, u + '/tamano', { p: 0, categorias: 1, filas: 1 }); haz(1, u + '/casilla', { p: 0, c: 0, f: 0, valor: 100, texto: 'uno', respuesta: 'r1' });
   haz(1, u + '/pregunta', { p: 2, valor: 400, texto: 'extra', respuesta: 'r2' }); haz(1, u + '/pregunta', { p: 3, valor: 200, texto: 'última', respuesta: 'r3' });
-  while (ve(1, u).pruebas.length < 8) haz(1, u + '/prueba/nueva', { tipo: 'pregunta' }); falla(409, () => haz(1, u + '/prueba/nueva', { tipo: 'pregunta' }));
+  while (ve(1, u).pruebas.length < 12) haz(1, u + '/prueba/nueva', { tipo: 'pregunta' }); falla(409, () => haz(1, u + '/prueba/nueva', { tipo: 'pregunta' }));
   const otro = haz(1, '/concursos', {}).id; falla(409, () => haz(1, `/concurso/${otro}/prueba/borrar`, { p: 0 })); falla(404, () => haz(2, u + '/prueba/borrar', { p: 0 }));
 });
 test('un concurso entero: tablero, extra y final con apuesta secreta', () => {
@@ -101,6 +101,41 @@ test('si alguien se va en plena final, la partida sigue', () => {
   haz(1, '/reiniciar'); haz(1, '/preparar', { concurso: id }); haz(1, '/siguiente'); haz(1, '/resolver'); haz(1, '/siguiente'); haz(1, '/cerrar'); haz(1, '/cerrar');
   assert.equal(ve(1).final.quedan, 1); haz(1, '/veredicto', { bien: false }); assert.deepEqual(puntos(), { Ana: 0, Zoe: 0 }, 'sin apuesta no pierde nada');
   haz(ve(1).final.destapes[0].id, '/salir'); assert.equal(ve(1).fase, 'revelar'); assert.equal(ve(1).final.destapes.length, 1); haz(ve(1).final.destapes[0].id, '/salir'); assert.equal(ve(1).fase, 'resuelta');
+});
+test('presentaciones: el host pasa las diapositivas y nadie las adelanta', () => {
+  con = [1, 2, 3]; haz(1, '/reiniciar'); for (const j of [2, 3]) haz(j, '/unirse');
+  id = haz(1, '/concursos', {}).id; const u = `/concurso/${id}`, foto = () => { const n = haz(1, u + '/imagen', { tipo: 'image/png', tam: 4 }).id; haz(1, `/imagen/${n}/trozo`, { i: 0, datos: 'AAAA' }); return n; };
+  const p = haz(1, u + '/prueba/nueva', { tipo: 'pregunta' }).p, [a, b] = [foto(), foto()];
+  falla(400, () => haz(1, u + '/lamina/nueva', { p, texto: ' ' })); falla(400, () => haz(1, u + '/lamina/nueva', { p, imagen: 9999 })); falla(400, () => haz(1, u + '/lamina/nueva', { p: 0, texto: 'x' }));
+  haz(1, u + '/lamina/nueva', { p, imagen: a }); haz(1, u + '/lamina/nueva', { p, imagen: b, texto: 'dos' }); haz(1, u + '/lamina/nueva', { p, texto: 'tres' });
+  haz(1, u + '/lamina/mover', { p, i: 2, a: 0 }); haz(1, u + '/lamina/cambiar', { p, i: 0, texto: 'uno' }); assert.deepEqual(ve(1, u).pruebas[p].laminas, [{ texto: 'uno', imagen: null }, { texto: '', imagen: a }, { texto: 'dos', imagen: b }]);
+  haz(1, u + '/lamina/nueva', { p, texto: 'sobra' }); haz(1, u + '/lamina/borrar', { p, i: 3 }); falla(400, () => haz(1, u + '/lamina/borrar', { p, i: 3 }));
+  falla(409, () => haz(1, '/preparar', { concurso: id })); haz(1, u + '/prueba/modo', { p, presenta: true }); haz(1, u + '/pregunta', { p, valor: 300, respuesta: 'R' });
+  const copia = haz(1, u + '/duplicar').id; assert.notEqual(ve(1, `/concurso/${copia}`).pruebas[p].laminas[1].imagen, a);
+  haz(1, '/preparar', { concurso: id }); assert.equal(ve(2).fase, 'leyendo'); assert.equal(ve(2).pista.texto, 'uno'); assert.equal('lamina' in ve(2), false); assert.deepEqual(ve(1).lamina, { n: 0, de: 3, luego: a });
+  falla(403, () => haz(2, '/lamina', { n: 1 })); falla(400, () => haz(1, '/lamina', { n: 3 })); falla(404, () => ve(2, `/imagen/${a}`)); haz(1, '/lamina', { n: 1 }); assert.ok(ve(2, `/imagen/${a}`)); falla(404, () => ve(2, `/imagen/${b}`));
+  haz(1, '/abrir'); haz(2, '/pulsar'); haz(1, '/lamina', { n: 2 }); assert.equal(ve(3).pista.imagen, b); assert.equal(ve(3).fase, 'turno'); haz(1, '/juzgar', { bien: true }); assert.deepEqual(puntos(), { Ana: 300, Zoe: 0 });
+  // un concurso compartido que presenta otra persona: solo ella puede ir cargando la siguiente
+  haz(1, u + '/ajustes', { compartido: true }); haz(1, '/reiniciar'); haz(1, '/salir'); haz(3, '/presentar'); haz(1, '/unirse'); haz(3, '/preparar', { concurso: id }); assert.ok(ve(3, `/imagen/${a}`)); falla(404, () => ve(2, `/imagen/${a}`)); falla(404, () => ve(3, u));
+  haz(3, '/reiniciar'); haz(3, '/salir'); haz(1, '/presentar'); haz(3, '/unirse'); haz(1, u + '/ajustes', { compartido: false });
+});
+test('todos por escrito y sin respuesta', () => {
+  haz(1, '/reiniciar'); const u = `/concurso/${id}`, p = 1; for (const m of ['x', 'constructor']) falla(400, () => haz(1, u + '/prueba/modo', { p, modo: m }));
+  haz(1, u + '/prueba/modo', { p, modo: 'escrito' }); haz(1, '/preparar', { concurso: id }); assert.equal(ve(2).fase, 'respuestas'); assert.equal('tope' in ve(2).final, false); falla(409, () => haz(2, '/apostar', { cuanto: 1 }));
+  haz(2, '/responder', { texto: 'mal', listo: true }); haz(1, '/cerrar'); haz(1, '/veredicto', { bien: false }); haz(1, '/destapar'); haz(1, '/veredicto', { bien: false }); assert.deepEqual(puntos(), { Ana: -300, Zoe: 0 }, 'quien no contesta no pierde');
+  assert.deepEqual(ve(3).final.destapes.map(d => d.puntos).sort(), [-300, 0]);
+  haz(1, '/reiniciar'); haz(1, u + '/prueba/modo', { p, modo: 'libre' }); haz(1, '/preparar', { concurso: id }); assert.equal(ve(2).fase, 'libre'); assert.equal(ve(2).pista.respuesta, undefined); assert.equal(ve(2).pista.valor, null);
+  haz(1, '/lamina', { n: 2 }); haz(1, '/puntos', { a: 3, cuanto: 50 }); haz(1, '/resolver'); assert.equal(ve(2).pista.respuesta, 'R'); haz(1, '/siguiente'); assert.equal(ve(2).fase, 'fin'); assert.deepEqual(puntos(), { Ana: 0, Zoe: 50 });
+});
+test('en reserva: se lanza cuando se quiera y el concurso sigue donde estaba', () => {
+  haz(1, '/reiniciar'); haz(1, '/preparar', { concurso: 0 }); assert.equal(ve(1).concurso.pruebas, 3); assert.equal('reserva' in ve(2), false); assert.deepEqual(ve(1).reserva, [{ n: 0, titulo: 'Desempate', usada: false }]);
+  haz(1, '/elegir', { n: 0 }); falla(409, () => haz(1, '/aparte', { n: 0 })); haz(1, '/resolver'); haz(1, '/volver');
+  falla(403, () => haz(2, '/aparte', { n: 0 })); falla(400, () => haz(1, '/aparte', { n: 1 })); haz(1, '/aparte', { n: 0 }); assert.equal(ve(2).fase, 'respuestas'); assert.equal(ve(2).prueba.titulo, 'Desempate'); falla(409, () => haz(1, '/volver'));
+  haz(2, '/responder', { texto: '88', listo: true }); arrancar(); haz(1, '/cerrar'); while (ve(1).fase === 'revelar') { haz(1, '/veredicto', { bien: ve(1).final.destapes.at(-1).respuesta === '88' }); haz(1, '/destapar'); }
+  falla(409, () => haz(1, '/siguiente')); falla(409, () => haz(1, '/aparte', { n: 0 })); haz(1, '/volver'); const v = ve(1); assert.equal(v.fase, 'tablero'); assert.equal(v.prueba.categorias[0].casillas[0].libre, false); assert.equal(v.prueba.categorias[0].casillas[1].libre, true); assert.equal(v.reserva[0].usada, true); assert.deepEqual(puntos(), { Ana: 200, Zoe: 0 });
+  haz(1, '/siguiente'); assert.equal(ve(2).prueba.titulo, 'Adivina la película'); haz(1, '/resolver'); haz(1, '/siguiente'); haz(1, '/cerrar'); haz(1, '/cerrar'); while (ve(1).fase === 'revelar') { haz(1, '/veredicto', { bien: false }); haz(1, '/destapar'); } haz(1, '/siguiente'); assert.equal(ve(1).fase, 'fin');
+  haz(1, '/aparte', { n: 0 }); haz(1, '/cerrar'); while (ve(1).fase === 'revelar') { haz(1, '/veredicto', { bien: true }); haz(1, '/destapar'); } haz(1, '/volver'); assert.equal(ve(1).fase, 'fin', 'también sirve para desempatar'); assert.deepEqual(puntos(), { Ana: 400, Zoe: 200 });
+  const u = `/concurso/${haz(1, '/concurso/0/duplicar').id}`; falla(400, () => haz(1, u + '/prueba/modo', { p: 2, reserva: true })); assert.equal(haz(1, u + '/prueba/nueva', { tipo: 'pregunta' }).p, 2, 'antes de la final aunque haya reserva detrás');
 });
 test('una partida guardada con la versión anterior se puede seguir', () => {
   const categorias = [{ nombre: 'A', casillas: [{ valor: 100, texto: 'x', respuesta: 'y', imagen: null }] }];
