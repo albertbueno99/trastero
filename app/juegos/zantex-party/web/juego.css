@@ -182,3 +182,6 @@ input[type="number"] { appearance: textfield; -moz-appearance: textfield; } inpu
   .ficha { grid-template-columns: 1fr auto; gap: 2px 12px; } .ficha small { grid-row: 2; } .ficha .ic { grid-area: 1 / 2 / 3; align-self: center; }
   #panel { left: 0; right: 0; bottom: 0; width: auto; border-radius: 14px 14px 0 0; padding-bottom: max(16px, env(safe-area-inset-bottom)); }
 }
+/* quien más se acerca: la lista va debajo de la respuesta */
+.res + .clasif { margin-top: 20px; } .clasif li:not(.gana) { color: var(--tabla-s); } .clasif .gana { font-weight: 700; }
+.ajuste [data-quitar] { display: block; min-height: 32px; padding: 4px 0; font-size: 14px; }

@@ -3,7 +3,7 @@
 'use strict';
 let ed = null, np = 0; // el concurso que se está editando y cuál de sus pruebas se ve
 const PRUEBAS = { tablero: 'Tablero', pregunta: 'Pregunta extra', final: 'Final' }, MAX_PRUEBAS = 12, MAX_LAMINAS = 20;
-const MODOS = { pulsador: 'Pulsador', escrito: 'Todos por escrito', apuesta: 'Con apuesta', libre: 'Sin respuesta' };
+const MODOS = { pulsador: 'Pulsador', escrito: 'Todos por escrito', cerca: 'Quien más se acerque', apuesta: 'Con apuesta', libre: 'Sin respuesta' };
 const tituloDe = p => p.nombre || PRUEBAS[p.tipo], vaciaP = x => x.presenta ? !x.laminas.length : !x.texto && !x.imagen && !x.video;
 const trozoDe = v => `<img class="foto" src="https://i.ytimg.com/vi/${v.id}/mqdefault.jpg" alt="Vídeo"><small class="trozo">${v.tapado ? I.sonido : Dib.video}${aTiempo(v.de)} – ${aTiempo(v.a)}</small>`;
 /** Las pruebas que salen en el orden del concurso; las demás están en reserva. */
@@ -60,12 +60,12 @@ const htmlPregunta = p => `<div class="opciones">${selector('presenta', 'Se ense
     ${p.modo === 'libre' ? '' : `<label class="valor"><span>${p.modo === 'apuesta' ? 'Todos pueden apostar al menos' : 'Puntos'}</span><input type="number" inputmode="numeric" min="0" max="100000" data-g="valor" value="${p.valor}"></label>`}
     ${p.modo === 'pulsador' ? abreSolo(p) : ''}${p.tipo === 'final' ? '' : `<label class="marca-op"><input type="checkbox" data-g="reserva"${p.reserva ? ' checked' : ''}>En reserva</label>`}</div>
   ${p.presenta ? `<ol class="laminas"></ol><input type="file" id="varias" accept="image/jpeg,image/png,image/webp,image/gif" multiple hidden>
-    <label class="valor contesta"><span>Respuesta</span><input data-g="respuesta" maxlength="150" autocomplete="off" value="${h(p.respuesta)}"></label>` : '<button type="button" class="suelta" data-e="pregunta"></button>'}`;
+    <label class="valor contesta"><span>${p.modo === 'cerca' ? 'Respuesta, en número' : 'Respuesta'}</span><input data-g="respuesta" maxlength="150" autocomplete="off" value="${h(p.respuesta)}"></label>` : '<button type="button" class="suelta" data-e="pregunta"></button>'}`;
 function pintarPregunta() {
   if (!ed || !ed.pruebas[np]) return;
   const p = ed.pruebas[np], b = $('.suelta', $('#editor')); if (p.presenta) return pintarLaminas(); if (!b) return;
   b.classList.toggle('vacia', vaciaP(p));
-  b.innerHTML = vaciaP(p) ? 'Escribir la pista' : `${p.video ? trozoDe(p.video) : p.imagen ? imagen(p.imagen, pintarPregunta) : ''}${p.texto ? `<span class="txt">${h(p.texto)}</span>` : ''}<span class="res">${p.respuesta ? h(p.respuesta) : p.modo === 'libre' ? '' : 'Falta la respuesta'}</span>`;
+  b.innerHTML = vaciaP(p) ? 'Escribir la pista' : `${p.video ? trozoDe(p.video) : p.imagen ? imagen(p.imagen, pintarPregunta) : ''}${p.texto ? `<span class="txt">${h(p.texto)}</span>` : ''}<span class="res">${p.modo === 'cerca' && !/\d/.test(p.respuesta) ? 'La respuesta tiene que ser un número' : p.respuesta ? h(p.respuesta) : p.modo === 'libre' ? '' : 'Falta la respuesta'}</span>`;
 }
 function pintarLaminas() {
   const caja = $('.laminas', $('#editor')), ls = ed?.pruebas[np]?.laminas; if (!caja || !ls) return;

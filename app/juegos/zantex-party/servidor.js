@@ -1,7 +1,7 @@
 /* Zantex Party, concurso de preguntas con una sola sala. Las reglas y la respuesta secreta viven aquí;
    la página solo pinta lo que le toca ver a cada uno. La partida se guarda en cada cambio,
    así que sobrevive a un reinicio del servidor. */
-import { abrirConcursos, completar, imagenesDe, llena, TITULO } from './concursos.js';
+import { abrirConcursos, completar, imagenesDe, llena, numero, TITULO } from './concursos.js';
 
 // los mismos emotes que Kofufu: los dibuja /kofufu/emotes.js
 const EMOTES = { propios: ['corazones', 'tiro', 'llorar', 'risa', 'fuego', 'fiesta'], contra: ['disparo', 'tomate', 'bofetada', 'bomba', 'beso', 'corona'] };
@@ -17,6 +17,7 @@ export default function ({ ruta, bd, emitir, conectados, usuario, Fallo }) {
      Las preguntas sueltas y la final, según cómo se respondan:
      pulsador: leyendo → abierta ⇄ turno → resuelta
      escrito:  respuestas → revelar (uno a uno, de menos a más puntos) → resuelta
+     cerca:    respuestas → resuelta  (un número; gana solo quien más se acerque, y si empatan, todos)
      apuesta:  apuestas → respuestas → revelar → resuelta
      libre:    libre → resuelta (si hay respuesta que enseñar)
      Si la prueba es de pulsadores directos, se salta `leyendo`.
@@ -40,7 +41,8 @@ export default function ({ ruta, bd, emitir, conectados, usuario, Fallo }) {
   let s = recuperar(), version = Date.now(); // la versión sirve para que la página descarte respuestas viejas
 
   const prueba = () => (s.vuelta ? s.concurso.reserva[s.vuelta.n] : s.concurso?.pruebas[s.prueba]) || null, esTablero = () => prueba()?.tipo === 'tablero';
-  const modo = () => esTablero() ? 'pulsador' : prueba()?.modo, porEscrito = () => ['escrito', 'apuesta'].includes(modo());
+  const modo = () => esTablero() ? 'pulsador' : prueba()?.modo === 'cerca' && numero(prueba().respuesta) === null ? 'escrito' : prueba()?.modo; // sin un número al que acercarse, juzga el host
+  const porEscrito = () => ['escrito', 'cerca', 'apuesta'].includes(modo());
   const titulo = p => p.nombre || TITULO[p.tipo];
   // las casillas van numeradas por columnas: n = categoría × filas + fila
   const filas = () => prueba().categorias[0].casillas.length;
@@ -75,7 +77,7 @@ export default function ({ ruta, bd, emitir, conectados, usuario, Fallo }) {
 
   const tope = id => Math.max(s.puntos.get(id), (esTablero() ? casilla(s.pista) : prueba()).valor); // nadie se queda sin poder apostar por ir perdiendo
   /** Lo que gana o pierde cada uno al destaparse. Sin apuesta, quien no contesta no pierde nada. */
-  const premio = (id, bien) => modo() === 'apuesta' ? (s.apuestas.get(id) || 0) * (bien ? 1 : -1) : bien ? prueba().valor : s.concurso.restar && s.respuestas.get(id)?.texto ? -prueba().valor : 0;
+  const premio = (id, bien) => modo() === 'apuesta' ? (s.apuestas.get(id) || 0) * (bien ? 1 : -1) : bien ? prueba().valor : modo() !== 'cerca' && s.concurso.restar && s.respuestas.get(id)?.texto ? -prueba().valor : 0;
   /** Lo que se puede ver cuando se responde por escrito: lo de cada uno es secreto hasta que le toca destaparse. */
   function verFinal(yo) {
     const visibles = s.orden.slice(0, s.fase === 'resuelta' ? undefined : s.veredictos.size + (s.destapado ? 0 : 1));
@@ -111,7 +113,7 @@ export default function ({ ruta, bd, emitir, conectados, usuario, Fallo }) {
   /** Deja lista la prueba que toca, desde el principio. */
   function arrancar() {
     Object.assign(s, vivo(plano(nueva(), DE_PRUEBA)));
-    s.fase = esTablero() ? 'tablero' : { pulsador: alSalir(), escrito: 'respuestas', apuesta: 'apuestas', libre: 'libre' }[modo()];
+    s.fase = esTablero() ? 'tablero' : { pulsador: alSalir(), escrito: 'respuestas', cerca: 'respuestas', apuesta: 'apuestas', libre: 'libre' }[modo()];
   }
   /** Empieza la prueba número i, o acaba el concurso si ya no quedan. */
   function empezar(i) {
@@ -229,6 +231,7 @@ export default function ({ ruta, bd, emitir, conectados, usuario, Fallo }) {
   ruta('POST', '/responder', 1, ({ yo, d }) => {
     juego(yo); enFase('respuestas');
     const antes = !!s.respuestas.get(yo.id)?.listo, listo = !!d.listo;
+    if (modo() === 'cerca' && listo && numero(d.texto) === null) throw new Fallo(400, 'Escribe un número.');
     s.respuestas.set(yo.id, { texto: String(d.texto ?? '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, MAX_RESPUESTA), listo });
     if (antes !== listo || listo) return cambio();
     guardar(); return { ok: true }; // un borrador: se guarda por si el host cierra antes, pero no hace falta avisar a nadie
@@ -236,9 +239,18 @@ export default function ({ ruta, bd, emitir, conectados, usuario, Fallo }) {
   ruta('POST', '/cerrar', 1, ({ yo }) => {
     manda(yo); enFase('apuestas', 'respuestas'); s.video = 0;
     if (s.fase === 'apuestas') s.fase = 'respuestas';
+    else if (modo() === 'cerca') masCerca();
     else { s.orden = [...s.puntos].sort((a, b) => a[1] - b[1]).map(([id]) => id); s.destapado = false; s.fase = s.orden.length ? 'revelar' : 'resuelta'; }
     return cambio();
   });
+  /** Ordena a la gente por lo cerca que se ha quedado y da los puntos. Quien no ha puesto un número va al final. */
+  function masCerca() {
+    const bueno = numero(prueba().respuesta), lejos = id => { const n = numero(s.respuestas.get(id)?.texto); return n === null ? Infinity : Math.abs(n - bueno); };
+    s.orden = [...s.puntos.keys()].sort((a, b) => { const x = lejos(a), y = lejos(b); return x === y ? 0 : x - y; });
+    const mejor = s.orden.length ? lejos(s.orden[0]) : Infinity, ganan = s.orden.filter(id => mejor !== Infinity && lejos(id) === mejor);
+    s.veredictos = new Map(s.orden.map(id => [id, ganan.includes(id)])); s.destapado = false; s.fase = 'resuelta';
+    if (ganan.length && prueba().valor) sumar(...ganan.map(id => [id, prueba().valor]));
+  }
   ruta('POST', '/veredicto', 1, ({ yo, d }) => {
     manda(yo); enFase('revelar'); if (s.destapado) throw new Fallo(409, 'Ahora no toca eso.');
     if (typeof d.bien !== 'boolean') throw new Fallo(400, 'Falta decir si ha acertado.');
@@ -260,6 +272,8 @@ export default function ({ ruta, bd, emitir, conectados, usuario, Fallo }) {
     manda(yo); if (juega(d.de) === juega(d.a)) throw new Fallo(400, 'Elige a dos personas distintas.');
     const n = cantidad(d.cuanto, 1); sumar([d.de, -n], [d.a, n]); return cambio();
   });
+  // para quien se ha ido y no va a volver; quien está puede salir por su cuenta
+  ruta('POST', '/quitar', 1, ({ yo, d }) => { manda(yo); if (conectados().includes(juega(d.a))) throw new Fallo(409, 'Esa persona sigue en la partida.'); fuera(d.a); return cambio(); });
   ruta('POST', '/deshacer', 1, ({ yo }) => {
     manda(yo); const h = s.historial.pop(); if (!h) throw new Fallo(409, 'No hay nada que deshacer.');
     for (const [id, n] of h.cambios) if (s.puntos.has(id)) s.puntos.set(id, s.puntos.get(id) - n);

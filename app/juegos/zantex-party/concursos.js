@@ -14,7 +14,13 @@ const MAX = { lado: 8, texto: 400, respuesta: 150, categoria: 40, nombre: 60, va
 const TIPOS = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
 const HORA = 36e5;
 export const TITULO = { tablero: 'Tablero', pregunta: 'Pregunta extra', final: 'Final' };
-const MODOS = ['pulsador', 'escrito', 'apuesta', 'libre'];
+const MODOS = ['pulsador', 'escrito', 'cerca', 'apuesta', 'libre'];
+/** El número que hay escrito, o null: vale «1993», «1.500», «3,5» y también «26 episodios». */
+export function numero(t) {
+  const m = String(t ?? '').replace(/−/g, '-').match(/-?\d+(?:[.,]\d+)*/); if (!m) return null;
+  const n = Number(/^-?\d{1,3}(\.\d{3})+(,\d+)?$/.test(m[0]) ? m[0].replaceAll('.', '').replace(',', '.') : m[0].replace(',', '.'));
+  return Number.isFinite(n) ? n : null;
+}
 const COMODINES = ['doble', 'apuesta', 'robar', 'restar'];
 
 const casilla = (valor, texto = '', respuesta = '') => ({ valor, texto, respuesta, imagen: null, video: null });

@@ -36,7 +36,7 @@ export const EJEMPLOS = [
   }), pregunta('De oídas', 800, 'Una versión de «In the End», de Linkin Park. ¿Qué colección anunció este tráiler?', 'La Guerra de la Chispa (War of the Spark)', suena('b5W9t62t10I', 20, 45)),
   presentacion('¿Quién soy?', 1000, 'Nicol Bolas', ['Tengo más de veinte mil años y nunca he pedido perdón.', 'En Amonkhet me adoraban como a un dios.', 'Quise quedarme con las chispas de todos los planeswalkers.', 'Soy un dragón, y mis colores son azul, negro y rojo.']),
   final('Las nueve poderosas', 1000, 'De las nueve cartas del Power Nine, es la única que se puede jugar en Commander.', 'Timetwister'),
-  pregunta('Desempate', 500, '¿En qué año salió Alpha, la primera colección? Gana quien más se acerque.', '1993', { modo: 'escrito', reserva: true })),
+  pregunta('Desempate', 500, '¿En qué año salió Alpha, la primera colección?', '1993', { modo: 'cerca', reserva: true })),
 
   concurso(1e9 + 2, 'Anime', tablero(200, {
     'Objetos': [
@@ -57,7 +57,7 @@ export const EJEMPLOS = [
   }), presentacion('¿Quién soy?', 1000, 'Vegeta', ['Llegué para destruir la Tierra y acabé viviendo en ella.', 'Soy príncipe, pero de mi pueblo no queda casi nadie.', 'Me casé con la inventora más rica del planeta.', 'Llevo toda la vida intentando superar a Kakarot.']),
   pregunta('Mímica', 500, 'Quien salga imita la transformación, la pose o el ataque de un personaje. El host da los puntos.', '', { modo: 'libre' }),
   final('Estudios', 1000, 'Estudio que animó las tres primeras temporadas de Ataque a los Titanes, antes de que la siguiera MAPPA.', 'Wit Studio'),
-  pregunta('Desempate', 500, '¿Cuántos episodios tiene la serie original de Neon Genesis Evangelion? Gana quien más se acerque.', '26', { modo: 'escrito', reserva: true })),
+  pregunta('Desempate', 500, '¿Cuántos episodios tiene la serie original de Neon Genesis Evangelion?', '26', { modo: 'cerca', reserva: true })),
 
   concurso(1e9 + 3, 'Videojuegos', tablero(200, {
     'Mal dibujados': [
@@ -77,7 +77,7 @@ export const EJEMPLOS = [
       ['¿Qué juego es?', 'Cuphead', suena('NN-9SQXoi50', 5, 25)], ['¿Qué juego es?', 'Undertale', suena('1Hojv0m3TqA', 5, 25)]]
   }), presentacion('¿Qué año fue?', 1000, '2017', ['Salen Hollow Knight y Cuphead.', 'Persona 5 y NieR: Automata llegan a Europa.', 'Fortnite estrena su Battle Royale.', 'Nintendo lanza la Switch con Breath of the Wild.'], { modo: 'escrito' }),
   final('Fuera de este mundo', 1000, 'En 1993, un cosmonauta ruso se llevó una Game Boy a la estación Mir. ¿Con qué juego?', 'Tetris'),
-  pregunta('Desempate', 500, '¿Cuántas estrellas hay en Super Mario 64? Gana quien más se acerque.', '120', { modo: 'escrito', reserva: true })),
+  pregunta('Desempate', 500, '¿Cuántas estrellas hay en Super Mario 64?', '120', { modo: 'cerca', reserva: true })),
 
   concurso(1e9 + 4, 'Pokémon', tablero(200, {
     'Demasiado recortado': [
@@ -98,5 +98,5 @@ export const EJEMPLOS = [
   }), pregunta('De oídas', 800, '¿De qué película es esta escena?', 'Detective Pikachu', suena('1roy4o4tqQM', 44, 55)),
   presentacion('¿Quién es ese Pokémon?', 1000, 'Eevee', ['Mide 30 centímetros.', 'Es de tipo Normal.', 'Su código genético es muy inestable.', 'Puede evolucionar de ocho formas distintas.']),
   final('Un número redondo', 1000, 'El Pokémon número 1000 de la Pokédex Nacional.', 'Gholdengo'),
-  pregunta('Desempate', 500, '¿Cuántos Pokémon hay en la primera generación, contando a Mew? Gana quien más se acerque.', '151', { modo: 'escrito', reserva: true }))
+  pregunta('Desempate', 500, '¿Cuántos Pokémon hay en la primera generación, contando a Mew?', '151', { modo: 'cerca', reserva: true }))
 ];

@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { abrirJuego } from '../../servidor/bd.js';
 import montar from './servidor.js';
+import { numero } from './concursos.js';
 
 class Fallo extends Error { constructor(estado, texto) { super(texto); this.estado = estado; } }
 const dir = mkdtempSync(join(tmpdir(), 'zantex-')), gente = { 1: 'Pre', 2: 'Ana', 3: 'Zoe' };
@@ -142,6 +143,21 @@ test('todos por escrito y sin respuesta', () => {
   assert.deepEqual(ve(3).final.destapes.map(d => d.puntos).sort(), [-300, 0]);
   haz(1, '/reiniciar'); haz(1, u + '/prueba/modo', { p, modo: 'libre' }); haz(1, '/preparar', { concurso: id }); assert.equal(ve(2).fase, 'libre'); assert.equal(ve(2).pista.respuesta, undefined); assert.equal(ve(2).pista.valor, null);
   haz(1, '/lamina', { n: 2 }); haz(1, '/puntos', { a: 3, cuanto: 50 }); haz(1, '/resolver'); assert.equal(ve(2).pista.respuesta, 'R'); haz(1, '/siguiente'); assert.equal(ve(2).fase, 'fin'); assert.deepEqual(puntos(), { Ana: 0, Zoe: 50 });
+});
+test('quien más se acerque: gana solo, y si empatan, todos', () => {
+  for (const [a, b] of [['1993', 1993], ['1.500', 1500], ['1.234.567,5', 1234567.5], ['3,5', 3.5], ['3.5', 3.5], ['26 episodios', 26], ['−4', -4], ['ni idea', null], ['', null], [undefined, null]]) assert.equal(numero(a), b, String(a));
+  const c = haz(1, '/concursos', { nombre: 'Cerca' }).id, u = '/concurso/' + c, texto = '¿Cuántos?'; haz(1, u + '/prueba/nueva', { tipo: 'pregunta' });
+  haz(1, u + '/prueba/modo', { p: 1, modo: 'cerca' }); haz(1, u + '/pregunta', { p: 1, texto, respuesta: '151', valor: 300 }); haz(1, u + '/prueba/borrar', { p: 0 });
+  const juega = (ana, zoe) => { haz(1, '/reiniciar'); haz(1, '/preparar', { concurso: c }); for (const [i, x] of [[2, ana], [3, zoe]]) if (x) haz(i, '/responder', { texto: x, listo: true }); haz(1, '/cerrar'); return puntos(); };
+  assert.deepEqual(juega('150', '140'), { Ana: 300, Zoe: 0 }); assert.equal(ve(2).fase, 'resuelta'); assert.deepEqual(ve(2).final.destapes.map(d => [d.id, d.respuesta, d.bien]), [[2, '150', true], [3, '140', false]]);
+  haz(1, '/deshacer'); assert.deepEqual(puntos(), { Ana: 0, Zoe: 0 });
+  assert.deepEqual(juega('150', '152'), { Ana: 300, Zoe: 300 }); assert.deepEqual(juega('', '9000'), { Ana: 0, Zoe: 300 }); assert.deepEqual(juega('', ''), { Ana: 0, Zoe: 0 }); assert.equal(ve(1).fase, 'resuelta');
+  haz(1, '/reiniciar'); haz(1, '/preparar', { concurso: c }); falla(400, () => haz(2, '/responder', { texto: 'muchos', listo: true })); haz(2, '/responder', { texto: '100' }); assert.equal(ve(3).final.destapes.length, 0, 'nadie ve lo de los demás'); haz(1, '/cerrar'); assert.deepEqual(puntos(), { Ana: 300, Zoe: 0 }, 'cuenta aunque no le dé a enviar');
+  haz(1, u + '/pregunta', { p: 0, texto, respuesta: 'muchos', valor: 300 }); juega('1', '2'); assert.equal(ve(1).fase, 'revelar', 'sin número al que acercarse, juzga el host'); haz(1, '/reiniciar'); haz(1, u + '/borrar');
+});
+test('quitar a quien se ha ido', () => {
+  haz(1, '/reiniciar'); falla(409, () => haz(1, '/quitar', { a: 3 })); con = [1, 2]; falla(403, () => haz(2, '/quitar', { a: 3 })); haz(1, '/quitar', { a: 3 }); assert.deepEqual(puntos(), { Ana: 0 });
+  falla(400, () => haz(1, '/quitar', { a: 3 })); con = [1, 2, 3]; haz(3, '/unirse');
 });
 test('en reserva: se lanza cuando se quiera y el concurso sigue donde estaba', () => {
   haz(1, '/reiniciar'); haz(1, '/preparar', { concurso: 0 }); assert.equal(ve(1).concurso.pruebas, 3); assert.equal('reserva' in ve(2), false); assert.deepEqual(ve(1).reserva, [{ n: 0, titulo: 'Desempate', usada: false }]);
