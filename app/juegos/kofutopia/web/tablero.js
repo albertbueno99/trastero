@@ -11,7 +11,7 @@ const SECO = ['#d6cf86', '#cfc87e', '#dcd590'], FRESCO = ['#a3c46a', '#9cbe63', 
 const PARED = '#f1e6cf', MADERA = '#8a5a33', PIEDRA = '#9aa0a6', PIEL = '#f0c9a0', METAL = '#cfd4db', HOJA = '#3f8a4d', OSCURO = '#3a332c', ORO = '#e8b923';
 /* Hexágonos de punta arriba: las filas impares van media casilla a la derecha y las filas se aprietan. */
 const FILA = Math.sqrt(3) / 2, wx = (x, y) => x + .5 + (y & 1 ? .5 : 0), wz = y => y * FILA + .5;
-const TAM = .92;
+const TAM = .74;
 const ELEV = 54 * Math.PI / 180, FOV = 34;
 
 export function crearTablero(lienzo, R) {
@@ -299,7 +299,7 @@ export function crearTablero(lienzo, R) {
       const hecho = u.j === s.yo && miTurno && u.mov && u.atq, vet = u.vet ? '★' : '', txt = vet + u.vida, bajo = u.vida <= R.tope(u) / 2;
       if (m.vida !== txt + hecho) {
         if (m.sp) m.g.remove(m.sp);
-        m.sp = letrero(txt, bajo ? '#c4332b' : hecho ? 'rgba(90,84,78,.9)' : 'rgba(27,19,13,.92)', '#fff', .22); m.sp.position.set(.24, u.tipo === 'coloso' ? 1.05 : .9, 0); m.g.add(m.sp); m.vida = txt + hecho;
+        m.sp = letrero(txt, bajo ? '#c4332b' : hecho ? 'rgba(90,84,78,.9)' : 'rgba(27,19,13,.92)', '#fff', .26); m.sp.position.set(.26, u.tipo === 'coloso' ? 1.05 : .9, 0); m.g.add(m.sp); m.vida = txt + hecho;
       }
     }
     for (const [id, m] of tropas) if (!vivas.has(id)) { tropas.delete(id); if (ultimo) anims.push({ o: m.g, t0: performance.now(), dur: 520, tipo: 'cae' }); else grupoU.remove(m.g); }
