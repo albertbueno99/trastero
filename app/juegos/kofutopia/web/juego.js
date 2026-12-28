@@ -30,7 +30,7 @@ async function pintarLista() {
   document.title = (tocan.length ? '● Te toca · ' : '') + 'Kofutopia';
   const tarjeta = p => `<a class="tarjeta${p.toca ? ' toca' : ''}" href="/${J}/partida/${p.id}" data-ir="/${J}/partida/${p.id}">
     <b>${h(p.nombre)}</b>
-    <span class="estado">${p.estado === 'sala' ? 'Esperando jugadores' : p.estado === 'fin' ? `Ganó ${h(p.ganador)}` : p.toca ? '¡Te toca!' : `Ronda ${p.ronda}${p.modo === 'puntos' ? ' de ' + p.limite : ''} · turno de ${h(p.turnoDe)}`}</span>
+    <span class="estado">${p.estado === 'sala' ? 'Esperando jugadores' : p.estado === 'fin' ? `Ganó ${h(p.ganador)}` : p.toca ? `¡Te toca! · ronda ${p.ronda}${p.modo === 'puntos' ? ' de ' + p.limite : ''}` : `Ronda ${p.ronda}${p.modo === 'puntos' ? ' de ' + p.limite : ''} · turno de ${h(p.turnoDe)}`}</span>
     <span class="chapas">${p.jugadores.map(chapa).join('')}</span></a>`;
   const grupo = (t, v) => v.length ? `<h2>${t}</h2><div class="tarjetas">${v.map(tarjeta).join('')}</div>` : '';
   const curso = partidas.filter(p => p.estado === 'curso' && !p.toca);
@@ -309,16 +309,16 @@ function ficha() {
     else t += `<p class="datos"><span>Nivel ${ci.nivel}</span><span>🪙 +${ci.nivel + ci.cap + ci.gremios}</span><span>🍖 +${1 + ci.graneros}</span><span>🗡️ ${R.tropas(s, ci)}/${R.cupo(s, ci)}</span><span>🧑‍🌾 ${R.civiles(s, ci)}/${R.cupoCivil(ci)}</span>${ci.muralla ? '<span>🧱 Muralla</span>' : ''}</p>`;
     if (mia && ci.elegir) t += `<p class="pista">¡Ha crecido! Elige una mejora:</p><div class="accs">${R.mejoras(ci).map(m => boton({ t: 'mejora', c: ci.id, que: m }, R.MEJORAS[m].n, R.MEJORAS[m].da, !mio, 'pri')).join('')}</div>`;
     if (mia) {
-      const lleno = R.tropas(s, ci) >= R.cupo(s, ci), llenoC = R.civiles(s, ci) >= R.cupoCivil(ci), pc = R.precioCrecer(ci);
+      const sitio = R.salida(s, ci), lleno = R.tropas(s, ci) >= R.cupo(s, ci), llenoC = R.civiles(s, ci) >= R.cupoCivil(ci), pc = R.precioCrecer(ci);
       if (ci.nivel < 8) t += `<div class="accs">${boton({ t: 'crecer', c: ci.id }, `🏘️ Ampliar a nivel ${ci.nivel + 1}`, faltan(pc) || `${cuesta(pc)} · más oro, tropas y una mejora`, !mio || !llega(pc), 'pri ancha')}</div>`;
-      t += `<p class="pista">${u ? 'Para entrenar, saca antes la tropa que hay dentro.' : lleno && llenoC ? 'No puede mantener más gente hasta que crezca.' : 'Entrenar:'}</p><div class="accs">${R.reclutables(s, s.yo).sort((m, n) => !!(m.falta || m.edad) - !!(n.falta || n.edad)).map(r => { const U = R.UNIDADES[r.tipo]; return boton({ t: 'entrenar', c: ci.id, tipo: r.tipo }, `${U.e} ${U.n}`, r.falta ? `🔒 ${R.TECS[r.falta].n}` : r.edad ? `🔒 Edad de ${R.EDADES[r.edad].n}` : (mio && !u && faltan(r.coste)) || `${cuesta(r.coste)} · ⚔️${U.atq} 🛡️${U.def} 👣${U.mov}`, !mio || !!r.falta || !!r.edad || !!u || (U.civil ? llenoC : lleno) || !llega(r.coste)); }).join('')}</div>`;
+      t += `<p class="pista">${!sitio ? 'No hay sitio para nadie más: despeja la ciudad o sus alrededores.' : u ? 'Entrenar (saldrá en la casilla de al lado):' : lleno && llenoC ? 'No puede mantener más gente hasta que crezca.' : 'Entrenar:'}</p><div class="accs">${R.reclutables(s, s.yo).sort((m, n) => !!(m.falta || m.edad) - !!(n.falta || n.edad)).map(r => { const U = R.UNIDADES[r.tipo]; return boton({ t: 'entrenar', c: ci.id, tipo: r.tipo }, `${U.e} ${U.n}`, r.falta ? `🔒 Falta la técnica ${R.TECS[r.falta].n}` : r.edad ? `🔒 Edad de ${R.EDADES[r.edad].n}` : (mio && faltan(r.coste)) || `${cuesta(r.coste)} · ⚔️${U.atq} 🛡️${U.def} 👣${U.mov}`, !mio || !!r.falta || !!r.edad || !sitio || (U.civil ? llenoC : lleno) || !llega(r.coste)); }).join('')}</div>`;
     }
   } else {
     t += `<h3>${c.e ? R.OBRAS[c.e].e + ' ' + R.OBRAS[c.e].n + ' · ' : ''}${TERRENO[c.t]}${c.r ? ' con ' + RECURSO[c.r] : ''}${c.ru ? ' · ruinas' : ''}${c.rq ? ' · reliquia' : ''}${c.c ? ' · camino' : ''}</h3>`;
     if (c.e) t += `<p>${R.OBRAS[c.e].da}.${c.o != null && c.o !== s.yo ? ` De ${h(s.jugadores[c.o].nombre)}: se puede saquear.` : ''}</p>`;
     if (c.rq) t += '<p>Quien la recoja con una tropa gana 1🪙 cada turno.</p>';
     const o = s.yo >= 0 ? R.obras(s, s.yo, sel.x, sel.y).filter(q => !(q.falta && ['camino', 'torre', 'mercado', 'cuartel', 'molino', 'templo', 'maravilla'].includes(q.que))) : [];
-    if (o.length) t += `<div class="accs">${o.map(q => { const O = R.OBRAS[q.que]; return boton({ t: 'obra', que: q.que, x: sel.x, y: sel.y }, `${O.e} ${O.n}`, q.falta ? `🔒 ${R.TECS[q.falta].n}` : (mio && faltan(q.coste)) || `${cuesta(q.coste)} · ${O.da}`, !mio || !!q.falta || !llega(q.coste), 'pri'); }).join('')}</div>`;
+    if (o.length) t += `<div class="accs">${o.map(q => { const O = R.OBRAS[q.que]; return boton({ t: 'obra', que: q.que, x: sel.x, y: sel.y }, `${O.e} ${O.n}`, q.falta ? `🔒 Falta la técnica ${R.TECS[q.falta].n}` : (mio && faltan(q.coste)) || `${cuesta(q.coste)} · ${O.da}`, !mio || !!q.falta || !llega(q.coste), 'pri'); }).join('')}</div>`;
     else if (!c.e) t += `<p>${c.o === s.yo ? 'Aquí no hay nada que hacer ahora.' : c.o != null ? `Territorio de ${h(s.jugadores[c.o].nombre)}.` : 'Fuera de tu territorio.'}</p>`;
   }
   el.hidden = false; pon(el, t); asomar();
@@ -327,6 +327,7 @@ function ficha() {
 function asomar() {
   const E = escala(), al = lienzo.clientHeight, libre = al - $('#ficha').offsetHeight - 24, py = al / 2 + (sel.y + 1 - cam.y) * E.y;
   if (innerWidth < 760 && py > libre) { cam.y += (py - libre) / E.y; pintar(); }
+  else if (innerWidth >= 760) { const tapa = $('#ficha').offsetWidth + 40 + E.x / 2, px = lienzo.clientWidth / 2 + (sel.x + .75 - cam.x) * E.x; if (px < tapa) { cam.x -= (tapa - px) / E.x; pintar(); } }
 }
 const cierre = () => '<button type="button" class="cerrar" data-do="soltar" aria-label="Cerrar">×</button>';
 acciones.soltar = () => { sel = null; selU = null; calcular(); ficha(); pintar(); };

@@ -357,6 +357,8 @@ export function faltaEdad(s, j) {
 }
 export const precioCrecer = c => ({ c: 4 * c.nivel + 2, ...(c.nivel >= 3 ? { p: (c.nivel - 2) * 3 } : {}) });
 export const cupo = (s, c) => c.nivel + 1 + (s.mapa.some(q => q && q.d === c.id && q.e === 'cuartel') ? 2 : 0);
+/** Dónde sale lo que entrena una ciudad: en ella o, si está ocupada, en una casilla libre de al lado. [x, y] o null. */
+export const salida = (s, c) => !unidadEn(s, c.x, c.y) ? [c.x, c.y] : vecinas(c.x, c.y).find(([x, y]) => { const q = cas(s, x, y); return q && !esAgua(q) && q.t !== 'm' && !q.ci && !unidadEn(s, x, y) && !(q.o != null && q.o !== c.dueno); }) || null;
 export const tropas = (s, c) => s.unidades.filter(u => u.casa === c.id && !UNIDADES[u.tipo].civil).length;
 export const civiles = (s, c) => s.unidades.filter(u => u.casa === c.id && UNIDADES[u.tipo].civil).length;
 export const cupoCivil = c => c.nivel + 2;
@@ -595,9 +597,10 @@ export function aplicar(s, j, a) {
       if (!U || a.tipo === 'coloso') falla('Esa unidad no existe.');
       saber(U.tec);
       if ((U.ed || 1) > yo.edad) falla(`Eso es de la edad de ${EDADES[U.ed].n}.`);
-      if (unidadEn(s, c.x, c.y)) falla('La ciudad está ocupada: mueve antes la unidad que hay dentro.');
+      const sale = salida(s, c);
+      if (!sale) falla('No hay sitio: la ciudad y las casillas de alrededor están ocupadas.');
       if (U.civil ? civiles(s, c) >= cupoCivil(c) : tropas(s, c) >= cupo(s, c)) falla(U.civil ? 'La ciudad no puede mantener más aldeanos hasta que crezca.' : 'La ciudad no puede mantener más tropas hasta que crezca.');
-      pagar(U.coste); nueva(s, j, a.tipo, c.x, c.y, c.id);
+      pagar(U.coste); nueva(s, j, a.tipo, sale[0], sale[1], c.id);
       break;
     }
     case 'crecer': {
