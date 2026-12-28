@@ -7,8 +7,8 @@ const guardado = { lee(k) { try { return localStorage.getItem(k); } catch { retu
 
 /* Los juegos del menú. Para añadir uno: su carpeta en web/, su zona en el servidor y una entrada aquí. */
 const JUEGOS = [
-  { id: 'kofufu', nombre: 'Kofufu', lema: 'Torneos de canciones y vídeos, a votación entre todos.', portada: '<span><i>Ko</i><i>fu</i><i>fu</i></span>', estado: estadoKofufu },
-  { id: 'pokemon', nombre: 'Equipos Pokémon', lema: 'Tu equipo en cada juego, en una tabla para compartir.', portada: '<span><i></i>Equipos</span>', estado: estadoPokemon }
+  { id: 'kofufu', autor: 'Kofu', nombre: 'Kofufu', lema: 'Torneos de canciones y vídeos, a votación entre todos.', portada: '<span><i>Ko</i><i>fu</i><i>fu</i></span>', estado: estadoKofufu },
+  { id: 'pokemon', autor: 'Kofu', nombre: 'Equipos Pokémon', lema: 'Tu equipo en cada juego, en una tabla para compartir.', portada: '<span><i></i>Equipos</span>', estado: estadoPokemon }
 ];
 async function estadoPokemon() {
   const r = await leer('/pokemon'), n = Object.keys(r.juegos).length, otros = r.grupo.filter(g => g.id !== yo.id).length;
@@ -64,7 +64,7 @@ async function vMenu(vale) {
   marco('menu', `<main>${avisoInstalar()}<div class="saludo"><h1>Hola, ${h(yo.nombre)}</h1><p>¿A qué jugamos?</p></div>
     <div class="juegos">${JUEGOS.map(j => j.pronto
     ? `<div class="juego pronto"><div class="juego-c">Pronto</div><div class="juego-t"><b>${j.nombre}</b><p>${j.lema}</p><p class="juego-e">En preparación</p></div></div>`
-    : `<a class="juego" href="/${j.id}"><div class="juego-c c-${j.id}">${j.portada}</div><div class="juego-t"><b>${j.nombre}</b><p>${j.lema}</p><p class="juego-e" data-estado="${j.id}"></p></div></a>`).join('')}${mas.map(j => `<a class="juego" href="/${j.id}"><div class="juego-c c-mas" style="background:${h(j.color)};color:${h(j.tinta)}">${j.portada ? `<img src="${h(j.portada)}" alt="">` : `<span>${h(j.nombre)}</span>`}</div><div class="juego-t"><b>${h(j.nombre)}</b><p>${h(j.lema)}</p>${j.autor ? `<p class="juego-e">De ${h(j.autor)}</p>` : ''}</div></a>`).join('')}</div></main>`);
+    : `<a class="juego" href="/${j.id}"><div class="juego-c c-${j.id}">${j.portada}</div><div class="juego-t"><b>${j.nombre}</b><p>${j.lema}</p><p class="juego-e" data-estado="${j.id}"></p>${j.autor ? `<p class="juego-a">De ${h(j.autor)}</p>` : ''}</div></a>`).join('')}${mas.map(j => `<a class="juego" href="/${j.id}"><div class="juego-c c-mas" style="background:${h(j.color)};color:${h(j.tinta)}">${j.portada ? `<img src="${h(j.portada)}" alt="">` : `<span>${h(j.nombre)}</span>`}</div><div class="juego-t"><b>${h(j.nombre)}</b><p>${h(j.lema)}</p>${j.autor ? `<p class="juego-a">De ${h(j.autor)}</p>` : ''}</div></a>`).join('')}</div></main>`);
   prepararInstalar();
   for (const j of JUEGOS) if (j.estado) j.estado().then(t => { const p = $(`[data-estado="${j.id}"]`); if (p && vale()) p.textContent = t; }, () => {});
 }

@@ -45,6 +45,7 @@ a.juego:hover { transform: translateY(-4px); box-shadow: 0 14px 0 -6px var(--pri
 .juego-c { flex: 1; min-height: 170px; display: grid; place-items: center; position: relative; overflow: hidden; }
 .juego-t { padding: 16px 20px 20px; display: grid; gap: 4px; } .juego-t b { font-size: 20px; font-stretch: 118%; } .juego-t p { color: var(--suave); line-height: 1.35; }
 .juego-e { font-size: 14px; font-weight: 600; color: var(--pri) !important; margin-top: 6px; } .juego-e:empty { display: none; }
+.juego-t { flex: 0 0 auto; } .juego-a { font-size: 13px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--linea); }
 .juego.pronto { background: none; box-shadow: inset 0 0 0 2px var(--linea); } .juego.pronto .juego-c { color: var(--linea); font-weight: 800; font-stretch: 125%; font-size: 30px; } .juego.pronto .juego-e { color: var(--suave) !important; }
 /* la portada de cada juego lleva sus colores, no los del sitio */
 .c-pokemon { background: linear-gradient(#e3350d 0 50%, #eef1f5 50%); } .c-pokemon::before { content: ""; position: absolute; left: 0; right: 0; top: calc(50% - 7px); height: 14px; background: #151a26; }
