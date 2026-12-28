@@ -46,7 +46,7 @@ function pintarConcurso() {
   $('#editor').innerHTML = `<div class="barra"><a class="enlace" href="#concursos">${Dib.atras}Mis concursos</a><span class="nota" id="guardado" role="status"></span></div>
     <input class="nombre" data-g="nombre" maxlength="60" value="${h(ed.nombre)}" aria-label="Nombre del concurso">
     <div class="opciones"><label class="marca-op"><input type="checkbox" data-g="restar"${ed.restar ? ' checked' : ''}>Fallar resta puntos</label>
-      <label class="marca-op"><input type="checkbox" data-g="compartido"${ed.compartido ? ' checked' : ''}>Compartir con todos</label></div>
+      <label class="marca-op"><input type="checkbox" data-g="compartido"${ed.compartido ? ' checked' : ''}>Compartir con todos</label>${selector('segundos', 'Tiempo para responder', { 0: 'Sin límite', 5: '5 segundos', 10: '10 segundos', 15: '15 segundos', 20: '20 segundos', 30: '30 segundos' }, String(ed.segundos))}</div>
     <nav class="pruebas" aria-label="Pruebas del concurso">${orden.map((i, k) => ficha(i, k + 1)).join('')}${reserva.length ? `<span class="nota">En reserva</span>${reserva.map(i => ficha(i)).join('')}` : ''}${n < MAX_PRUEBAS ? `<button type="button" class="leve" data-e="anadir">${Dib.mas}Añadir prueba</button>` : ''}</nav>
     <section class="prueba" aria-label="${h(tituloDe(p))}">
       <div class="barra"><input class="titulo" data-g="prueba" maxlength="40" value="${h(p.nombre)}" placeholder="${p.tipo === 'final' ? 'Tema de la final' : PRUEBAS[p.tipo]}" aria-label="${p.tipo === 'final' ? 'Tema de la final' : 'Nombre de la prueba'}">
@@ -266,6 +266,7 @@ $('#editor').addEventListener('change', async ev => {
   if (!g) return;
   const p = np, q = ed.pruebas[p], cs = q.categorias, entero = i.value === '' ? NaN : Number(i.value);
   if (g === 'restar' || g === 'compartido') { if (await guardar('/ajustes', { [g]: i.checked })) ed[g] = i.checked; else i.checked = ed[g]; }
+  else if (g === 'segundos') { if (await guardar('/ajustes', { segundos: entero })) ed.segundos = entero; else i.value = ed.segundos; }
   else if (g === 'nombre') { const v = i.value.trim(); if (await guardar('/ajustes', { nombre: v })) ed.nombre = v; else i.value = ed.nombre; }
   else if (g === 'categoria') { const v = i.value.trim(), c = +i.dataset.c; if (await guardar('/categoria', { p, c, nombre: v })) cs[c].nombre = v; }
   else if (g === 'fila') { const f = +i.dataset.f, v = entero; if (await guardar('/fila', { p, f, valor: v })) { for (const c of cs) c.casillas[f].valor = v; pintarCeldas(); } else i.value = cs[0].casillas[f].valor; }

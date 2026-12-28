@@ -185,3 +185,7 @@ input[type="number"] { appearance: textfield; -moz-appearance: textfield; } inpu
 /* quien más se acerca: la lista va debajo de la respuesta */
 .res + .clasif { margin-top: 20px; } .clasif li:not(.gana) { color: var(--tabla-s); } .clasif .gana { font-weight: 700; }
 .ajuste [data-quitar] { display: block; min-height: 32px; padding: 4px 0; font-size: 14px; }
+/* cuenta atrás: el segundo a la derecha y una línea que se acorta */
+.estado:has(.reloj) { position: relative; padding-right: 84px; padding-left: 84px; } .reloj { position: absolute; right: 18px; font: 700 28px/1 var(--cifras); font-variant-numeric: tabular-nums; }
+.estado:has(.reloj)::after { content: ""; position: absolute; inset: auto 0 0; height: 4px; background: currentColor; opacity: .55; transform: scaleX(var(--queda, 1)); transform-origin: left; }
+.tele .reloj { font-size: 40px; }

@@ -116,7 +116,7 @@ function escena(presento) {
   }
   const aciertan = e.final ? e.final.destapes.filter(d => d.bien && jugador(d.id)).map(d => jugador(d.id).usuario.nombre) : [];
   const cerca = e.prueba.modo === 'cerca';
-  const estado = aciertan.length && cerca ? `Más cerca: ${h(lista(aciertan))}` : aciertan.length ? `${aciertan.length > 1 ? 'Aciertan' : 'Acierta'} ${h(lista(aciertan))}` : { respuestas: 'Respuestas abiertas', leyendo: 'Pulsadores cerrados', abierta: 'Pulsadores abiertos', turno: `${conCara(e.turno)} Responde ${nombre(e.turno)}`, blanco: `${conCara(e.acierto)} ${nombre(e.acierto)} elige a quién`, resuelta: e.comodin?.golpe ? golpe() : e.acierto ? `${conCara(e.acierto)} Acierta ${nombre(e.acierto)}` : e.prueba.modo === 'libre' ? '' : cerca ? 'Nadie ha contestado' : 'Nadie ha acertado' }[e.fase];
+  const estado = aciertan.length && cerca ? `Más cerca: ${h(lista(aciertan))}` : aciertan.length ? `${aciertan.length > 1 ? 'Aciertan' : 'Acierta'} ${h(lista(aciertan))}` : { respuestas: 'Respuestas abiertas', leyendo: 'Pulsadores cerrados', abierta: 'Pulsadores abiertos', turno: `${conCara(e.turno)} Responde ${nombre(e.turno)}${e.queda === null ? '' : '<b class="reloj" role="timer"></b>'}`, blanco: `${conCara(e.acierto)} ${nombre(e.acierto)} elige a quién`, resuelta: e.comodin?.golpe ? golpe() : e.acierto ? `${conCara(e.acierto)} Acierta ${nombre(e.acierto)}` : e.prueba.modo === 'libre' ? '' : cerca ? 'Nadie ha contestado' : 'Nadie ha acertado' }[e.fase];
   const respuesta = ['blanco', 'resuelta'].includes(e.fase) && e.pista.respuesta ? `<p class="res">${h(e.pista.respuesta)}</p>` : '';
   return `<div class="pista ${{ respuestas: 'abierta', blanco: 'turno' }[e.fase] || e.fase}${e.pista.imagen || e.pista.video ? ' con-foto' : ''}"><div class="dentro"><p class="de">${h([e.pista.categoria, jugandoSolo() ? `Apuesta: ${e.pista.valor}` : e.pista.valor, !jugandoSolo() && e.comodin && COMODINES[e.comodin.tipo]].filter(x => x || x === 0).join(' · '))}</p>${e.pista.imagen ? imagen(e.pista.imagen) : e.pista.video ? hueco(presento) : ''}${e.pista.texto ? `<p class="txt">${h(e.pista.texto)}</p>` : ''}${respuesta}${cerca && e.fase === 'resuelta' ? cercania() : ''}</div>${estado ? `<p class="estado">${estado}</p>` : ''}</div>`;
 }
@@ -129,6 +129,7 @@ function mando(presento, juego) {
     const chuleta = `<small>Respuesta</small><b>${h(e.pista?.respuesta || 'Sin escribir')}</b>`;
     const sigue = e.prueba?.aparte ? boton('volver', 'Volver al concurso') : boton('siguiente', e.prueba?.sigue ? 'Siguiente' : 'Terminar');
     const reserva = e.reserva.length && !e.prueba?.aparte ? '<button type="button" class="sec" id="reserva">En reserva</button>' : '';
+    const rectificar = e.rectifica ? boton('rectificar', 'Rectificar', 'leve') : '';
     const l = e.lamina, pasa = l ? `<div class="cuenta">${boton('lamina', Dib.atras, 'sec', `data-n="${l.n - 1}" aria-label="Diapositiva anterior"${l.n ? '' : ' disabled'}`)}<b>${l.n + 1} / ${l.de}</b>${boton('lamina', Dib.sigue, 'sec', `data-n="${l.n + 1}" aria-label="Diapositiva siguiente"${l.n < l.de - 1 ? '' : ' disabled'}`)}</div>` : '';
     const v = e.pista?.video, video = v ? boton('video', (v.n ? 'Parar ' : 'Reproducir ') + (tapado() ? 'sonido' : 'vídeo'), 'sec', `data-va="${v.n ? 0 : 1}"`) : '';
     return {
@@ -136,16 +137,16 @@ function mando(presento, juego) {
       tablero: () => barra('', reserva, puntos, e.terminado ? sigue : ''),
       apuestas: () => barra('', puntos, boton('cerrar', 'Enseñar pista')),
       respuestas: () => barra(chuleta, pasa, video, puntos, boton('cerrar', 'Cerrar respuestas')),
-      revelar: () => 'bien' in e.final.destapes.at(-1) ? barra(chuleta, puntos, boton('destapar', e.final.quedan ? 'Siguiente' : 'Ver respuesta')) : barra(chuleta, boton('veredicto', 'Fallo', 'mal', 'data-bien="0"'), boton('veredicto', 'Acierto', 'bien', 'data-bien="1"')),
+      revelar: () => 'bien' in e.final.destapes.at(-1) ? barra(chuleta, rectificar, puntos, boton('destapar', e.final.quedan ? 'Siguiente' : 'Ver respuesta')) : barra(chuleta, rectificar, boton('veredicto', 'Fallo', 'mal', 'data-bien="0"'), boton('veredicto', 'Acierto', 'bien', 'data-bien="1"')),
       libre: () => barra(e.pista?.respuesta ? chuleta : '', pasa, video, puntos, e.pista?.respuesta ? boton('resolver', 'Enseñar respuesta', 'sec') : '', sigue),
       fin: () => barra('', reserva, puntos, boton('reiniciar', 'Partida nueva')),
       leyendo: () => barra(chuleta, pasa, video, puntos, boton('resolver', 'Enseñar respuesta', 'sec'), boton('abrir', 'Abrir pulsadores')),
-      abierta: () => barra(chuleta, pasa, video, puntos, boton('resolver', 'Nadie la sabe', 'sec')),
+      abierta: () => barra(chuleta, rectificar, pasa, video, puntos, boton('resolver', 'Nadie la sabe', 'sec')),
       comodin: () => jugandoSolo() ? barra('<b>¿Quién apuesta?</b>', ...e.jugadores.map(j => boton('comodin', `${avatar(j.usuario)}<span>${h(j.usuario.nombre)}</span>`, 'sec persona', `data-id="${j.usuario.id}"`))) : barra('', boton('comodin', 'Enseñar pista')),
       apostando: () => barra('', boton('comodin', 'Cambiar jugador', 'sec')),
-      blanco: () => barra(`<b>${COMODINES[e.comodin.tipo]}</b>`, boton('blanco', 'A nadie', 'leve'), ...victimas()),
-      turno: () => barra(chuleta, pasa, jugandoSolo() ? video : '', boton('juzgar', 'Fallo', 'mal', 'data-bien="0"'), boton('juzgar', 'Acierto', 'bien', 'data-bien="1"')),
-      resuelta: () => barra('', pasa, video, reserva, puntos, e.prueba.tipo === 'tablero' ? boton('volver', 'Volver al tablero') : sigue)
+      blanco: () => barra(`<b>${COMODINES[e.comodin.tipo]}</b>`, rectificar, boton('blanco', 'A nadie', 'leve'), ...victimas()),
+      turno: () => barra(chuleta, rectificar, pasa, jugandoSolo() ? video : '', boton('juzgar', 'Fallo', 'mal', 'data-bien="0"'), boton('juzgar', 'Acierto', 'bien', 'data-bien="1"')),
+      resuelta: () => barra('', rectificar, pasa, video, reserva, puntos, e.prueba.tipo === 'tablero' ? boton('volver', 'Volver al tablero') : sigue)
     }[e.fase]();
   }
   const relevo = e.presentador && e.presente ? '' : boton('presentar', 'Ser host', 'sec');
@@ -274,6 +275,22 @@ function pintar() {
   pintarPanel(); pintarPuntos(); pintarOpciones(); despertar();
 }
 
+/* ---------- cuenta atrás para responder: la lleva cada pantalla con lo que le dice el servidor que queda ---------- */
+let acaba = null, reloj = 0, dicho = null; // acaba: en el tiempo de esta página; dicho: el último segundo que ha sonado
+function ponerReloj(antes) {
+  if (e.queda === null) { clearInterval(reloj); reloj = 0; acaba = dicho = null; return; }
+  const fin = performance.now() + e.queda;
+  if (acaba === null || antes?.turno !== e.turno || Math.abs(fin - acaba) > 1000) { acaba = fin; dicho = null; } // si no, sigue como iba, sin saltos
+  if (!reloj) reloj = setInterval(tic, 100);
+  tic();
+}
+function tic() {
+  const falta = Math.max(0, acaba - performance.now()), s = Math.ceil(falta / 1000), r = $('.reloj');
+  if (r) { r.textContent = s || 'Tiempo'; r.parentElement.style.setProperty('--queda', falta / 1000 / (e.concurso.segundos || 1)); }
+  if (dicho === s) return; const primero = dicho === null; dicho = s;
+  if (!primero && suena() && !enEditor()) s ? s <= 3 && Sonido.prisa(s % 2) : Sonido.campana(2);
+}
+
 /* cada cambio de fase suena en la tele o en casa de quien presenta; a los demás, solo su propio pulsador */
 function sonar(antes, ahora) {
   if (!antes) return;
@@ -292,7 +309,7 @@ function sonar(antes, ahora) {
 }
 
 async function refrescar() {
-  try { const n = await leer(`/${JUEGO}/estado`); if (!e || n.version >= e.version) { /* que el panel no tape el pulsador */ if (['abierta', 'apuestas', 'apostando', 'blanco', 'respuestas'].includes(n.fase) && e?.fase !== n.fase) para = null; const antes = e; e = n; pintar(); sonar(antes, n); } } catch (x) { avisar(x.message, true); }
+  try { const n = await leer(`/${JUEGO}/estado`); if (!e || n.version >= e.version) { /* que el panel no tape el pulsador */ if (['abierta', 'apuestas', 'apostando', 'blanco', 'respuestas'].includes(n.fase) && e?.fase !== n.fase) para = null; const antes = e; e = n; pintar(); ponerReloj(antes); sonar(antes, n); } } catch (x) { avisar(x.message, true); }
 }
 
 async function hacer(b) {

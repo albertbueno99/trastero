@@ -13,6 +13,7 @@ import { EJEMPLOS } from './ejemplos.js';
 const MAX = { lado: 8, texto: 400, respuesta: 150, categoria: 40, nombre: 60, valor: 100000, concursos: 50, pruebas: 12, laminas: 20, trozo: 19000, imagen: 2.8e6, porPersona: 60e6 };
 const TIPOS = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
 const HORA = 36e5;
+const SEGUNDOS = [0, 5, 10, 15, 20, 30]; // para responder después de pulsar; 0, sin límite
 export const TITULO = { tablero: 'Tablero', pregunta: 'Pregunta extra', final: 'Final' };
 const MODOS = ['pulsador', 'escrito', 'cerca', 'apuesta', 'libre'];
 /** El número que hay escrito, o null: vale «1993», «1.500», «3,5» y también «26 episodios». */
@@ -29,7 +30,7 @@ const lamina = texto => ({ texto, imagen: null, video: null });
     directo: los pulsadores se abren solos al salir la pista; en un tablero vale para todas sus casillas. */
 export function completar(p) { p.directo = !!p.directo; for (const x of pistas(p).flatMap(x => [x, ...(x.laminas || [])])) x.video ??= null; if (p.tipo === 'tablero') for (const x of pistas(p)) x.comodin ??= null; return p.tipo === 'tablero' ? p : Object.assign(p, { modo: p.modo || (p.tipo === 'final' ? 'apuesta' : 'pulsador'), presenta: !!p.presenta, laminas: p.laminas || [], reserva: !!p.reserva }); }
 const deEjemplo = (nombre, ...ps) => ({ nombre, casillas: ps.map(([t, r, comodin = null], i) => ({ ...casilla((i + 1) * 100, t, r), comodin })) });
-const EJEMPLO = { id: 0, autor: null, nombre: 'Concurso de ejemplo', compartido: 1, datos: { restar: true, pruebas: [{ tipo: 'tablero', nombre: '', categorias: [
+const EJEMPLO = { id: 0, autor: null, nombre: 'Concurso de ejemplo', compartido: 1, datos: { restar: true, segundos: 10, pruebas: [{ tipo: 'tablero', nombre: '', categorias: [
   deEjemplo('Cine', ['Película de Pixar en la que los juguetes cobran vida cuando nadie los mira.', 'Toy Story'], ['Dirigió «Volver», «Todo sobre mi madre» y «Dolor y gloria».', 'Pedro Almodóvar', 'restar'], ['Película surcoreana que en 2020 ganó el Óscar a la mejor película.', 'Parásitos']),
   deEjemplo('Videojuegos', ['Personaje de Nintendo con gorra roja que apareció por primera vez en «Donkey Kong».', 'Mario'], ['Juego de encajar piezas que caen, creado por Alekséi Pázhitnov en 1984.', 'Tetris'], ['Reino en el que transcurren muchos de los juegos de «The Legend of Zelda».', 'Hyrule', 'doble']),
   deEjemplo('Geografía', ['Río que pasa por Zaragoza y desemboca en el Mediterráneo.', 'El Ebro'], ['Capital de Australia.', 'Canberra', 'apuesta'], ['El lago más profundo del mundo.', 'El Baikal']),
@@ -53,7 +54,7 @@ export const imagenesDe = pruebas => conImagen(pruebas).map(x => x.imagen);
 const DIBUJOS = new Map(), dibujo = nombre => { const id = 1e9 + DIBUJOS.size + 1; DIBUJOS.set(id, { tipo: 'image/svg+xml', datos: readFileSync(new URL(`./dibujos/${nombre}.svg`, import.meta.url)).toString('base64') }); return id; };
 const DE_SERIE = new Map([...EJEMPLOS.map(({ id, nombre, pruebas }) => {
   for (const x of conImagen(pruebas)) x.imagen = dibujo(x.imagen);
-  return { id, autor: null, nombre, compartido: 1, datos: { restar: true, pruebas: pruebas.map(completar) } };
+  return { id, autor: null, nombre, compartido: 1, datos: { restar: true, segundos: 10, pruebas: pruebas.map(completar) } };
 }), EJEMPLO].map(c => [c.id, c]));
 
 /** enUso(): las imágenes de la partida en marcha, que no se pueden borrar. seVe(yo, id): si esa persona puede ver ahora esa imagen. */
@@ -92,7 +93,7 @@ export function abrirConcursos({ ruta, bd, usuario, Fallo, enUso, seVe }) {
   ruta('POST', '/concursos', 1, ({ yo, d }) => {
     return { id: crea(yo, texto(d.nombre, MAX.nombre) || 'Concurso sin nombre', { restar: true, pruebas: [prueba('tablero', 1)] }) };
   });
-  ruta('GET', '/concurso/:n', 1, ({ yo }, id) => { const c = mio(yo, id); return { id, nombre: c.nombre, compartido: !!c.compartido, restar: c.datos.restar, pruebas: c.datos.pruebas }; });
+  ruta('GET', '/concurso/:n', 1, ({ yo }, id) => { const c = mio(yo, id); return { id, nombre: c.nombre, compartido: !!c.compartido, restar: c.datos.restar, segundos: c.datos.segundos || 0, pruebas: c.datos.pruebas }; });
   ruta('POST', '/concurso/:n/duplicar', 1, ({ yo }, id) => bd.junto(() => {
     const c = visible(yo, id), datos = structuredClone(c.datos), nuevo = crea(yo, texto('Copia de ' + c.nombre, MAX.nombre), datos);
     for (const x of conImagen(datos.pruebas)) {
@@ -133,6 +134,7 @@ export function abrirConcursos({ ruta, bd, usuario, Fallo, enUso, seVe }) {
     if ('nombre' in d) { const n = texto(d.nombre, MAX.nombre); if (!n) throw new Fallo(400, 'El concurso necesita un nombre.'); c.nombre = n; }
     if ('compartido' in d) c.compartido = !!d.compartido;
     if ('restar' in d) c.datos.restar = !!d.restar;
+    if ('segundos' in d) { if (!SEGUNDOS.includes(d.segundos)) throw new Fallo(400, 'Ese tiempo no vale.'); c.datos.segundos = d.segundos; }
   });
   edita('/prueba/nueva', (c, d) => {
     const ps = c.datos.pruebas; if (!Object.hasOwn(TITULO, d.tipo)) throw new Fallo(400, 'Ese tipo de prueba no existe.');
@@ -205,6 +207,6 @@ export function abrirConcursos({ ruta, bd, usuario, Fallo, enUso, seVe }) {
     for (const p of pruebas) if (p.presenta) p.laminas = p.laminas.filter(llena);
     const [orden, reserva] = [false, true].map(r => pruebas.filter(p => !!p.reserva === r));
     if (!orden.length) throw new Fallo(409, 'Ese concurso solo tiene preguntas en reserva.');
-    return { id, nombre: c.nombre, restar: c.datos.restar, pruebas: orden, reserva };
+    return { id, nombre: c.nombre, restar: c.datos.restar, segundos: c.datos.segundos || 0, pruebas: orden, reserva };
   };
 }

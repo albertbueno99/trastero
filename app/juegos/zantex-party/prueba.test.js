@@ -207,3 +207,22 @@ test('una partida guardada con la versión anterior se puede seguir', () => {
   bd.haz('UPDATE sala SET datos = ? WHERE id = 1', JSON.stringify({ presentador: 1, concurso: { id: 5, nombre: 'V', restar: true, categorias }, puntos: [[2, 70]], hechas: [], fase: 'tablero', pista: null, turno: null, fallado: [], acierto: null, historial: [] }));
   arrancar(); assert.deepEqual(puntos(), { Ana: 70 }); haz(1, '/elegir', { n: 0 }); haz(1, '/resolver'); haz(1, '/volver'); assert.equal(ve(1).fase, 'fin');
 });
+test('rectificar: vuelve a antes del juicio, con sus puntos', () => {
+  const cs = () => haz(1, '/preparar', { concurso: 0 }); haz(1, '/reiniciar'); haz(2, '/unirse'); haz(3, '/unirse'); cs(); falla(409, () => haz(1, '/rectificar'));
+  haz(1, '/elegir', { n: 0 }); haz(1, '/abrir'); haz(2, '/pulsar'); haz(1, '/juzgar', { bien: false }); assert.deepEqual(puntos(), { Ana: -100, Zoe: 0 }); assert.equal('rectifica' in ve(2), false);
+  haz(1, '/puntos', { a: 3, cuanto: 50 }); haz(3, '/pulsar'); falla(403, () => haz(2, '/rectificar')); haz(1, '/rectificar'); // Zoe ya había pulsado: deja de contar
+  assert.deepEqual(puntos(), { Ana: 0, Zoe: 50 }, 'los puntos a mano no se tocan'); assert.equal(ve(1).fase, 'turno'); assert.equal(ve(1).turno, 2); assert.equal(ve(1).queda, null); assert.equal(ve(1).jugadores[0].fallado, false); assert.equal(ve(1).rectifica, false);
+  haz(1, '/juzgar', { bien: false }); haz(3, '/pulsar'); haz(1, '/juzgar', { bien: false }); assert.equal(ve(1).fase, 'resuelta'); arrancar(); haz(1, '/rectificar'); assert.equal(ve(1).turno, 3); haz(1, '/rectificar'); assert.equal(ve(1).turno, 2); assert.deepEqual(puntos(), { Ana: 0, Zoe: 50 });
+  haz(1, '/juzgar', { bien: true }); haz(1, '/deshacer'); haz(1, '/rectificar'); assert.deepEqual(puntos(), { Ana: 0, Zoe: 50 }, 'lo ya deshecho no se quita dos veces'); haz(1, '/juzgar', { bien: true }); haz(1, '/volver'); falla(409, () => haz(1, '/rectificar'));
+  haz(1, '/elegir', { n: 11 }); haz(1, '/comodin'); haz(1, '/abrir'); haz(2, '/pulsar'); haz(1, '/juzgar', { bien: true }); assert.equal(ve(1).fase, 'blanco'); haz(1, '/blanco', { a: 3 }); assert.deepEqual(puntos(), { Ana: 450, Zoe: 0 });
+  haz(1, '/rectificar'); assert.equal(ve(1).fase, 'blanco'); assert.equal(ve(1).comodin.golpe, null); haz(1, '/rectificar'); assert.equal(ve(1).fase, 'turno'); assert.deepEqual(puntos(), { Ana: 100, Zoe: 50 });
+  haz(1, '/juzgar', { bien: false }); haz(2, '/salir'); falla(409, () => haz(1, '/rectificar')); haz(2, '/unirse');
+  haz(1, '/reiniciar'); cs(); haz(1, '/siguiente'); haz(1, '/resolver'); haz(1, '/siguiente'); haz(1, '/puntos', { a: 3, cuanto: 10 }); haz(2, '/apostar', { cuanto: 200 }); haz(1, '/cerrar'); haz(1, '/cerrar'); const quien = () => ve(1).final.destapes.at(-1).id; assert.equal(quien(), 2);
+  haz(1, '/veredicto', { bien: false }); haz(1, '/destapar'); assert.equal(quien(), 3); haz(1, '/rectificar'); assert.equal(quien(), 2); assert.deepEqual(puntos(), { Ana: 0, Zoe: 10 }); haz(1, '/veredicto', { bien: true }); assert.deepEqual(puntos(), { Ana: 200, Zoe: 10 });
+});
+test('cuenta atrás: empieza al pulsar y solo avisa', () => {
+  const c = haz(1, '/concurso/0/duplicar').id, u = '/concurso/' + c; assert.equal(ve(1, u).segundos, 10); for (const segundos of [7, -5, '10', null]) falla(400, () => haz(1, u + '/ajustes', { segundos }));
+  const empieza = segundos => { haz(1, u + '/ajustes', { segundos }); haz(1, '/reiniciar'); haz(1, '/preparar', { concurso: c }); haz(1, '/elegir', { n: 0 }); haz(1, '/abrir'); assert.equal(ve(2).queda, null); haz(2, '/pulsar'); };
+  empieza(5); const { queda } = ve(3); assert.ok(queda > 4000 && queda <= 5000); haz(1, '/juzgar', { bien: false }); assert.equal(ve(1).queda, null); haz(3, '/pulsar'); assert.ok(ve(1).queda > 4000, 'cada persona tiene su tiempo');
+  empieza(0); assert.equal(ve(1).queda, null); haz(1, '/reiniciar'); haz(1, u + '/borrar');
+});

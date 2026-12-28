@@ -21,13 +21,15 @@ export default function ({ ruta, bd, emitir, conectados, usuario, Fallo }) {
      apuesta:  apuestas → respuestas → revelar → resuelta
      libre:    libre → resuelta (si hay respuesta que enseñar)
      Si la prueba es de pulsadores directos, se salta `leyendo`.
+     Al pulsar empieza la cuenta atrás, si el concurso la tiene: `limite` es cuándo acaba. Solo avisa; quien decide es el host.
+     Mientras se juega una pista, el host puede rectificar lo que ha juzgado: `pasos` guarda cómo estaba todo antes de cada juicio.
      Una pregunta en reserva se juega aparte: en `vuelta` queda guardado dónde estaba el concurso. */
   const nueva = () => ({ presentador: null, concurso: null, prueba: 0, puntos: new Map(), hechas: new Set(), fase: 'eleccion', pista: null, turno: null, fallado: new Set(), acierto: null, historial: [],
-    lamina: 0, video: 0, visto: false, apuestas: new Map(), respuestas: new Map(), orden: [], veredictos: new Map(), destapado: false, comodin: null, golpe: null, vuelta: null, usadas: new Set() });
+    lamina: 0, video: 0, visto: false, apuestas: new Map(), respuestas: new Map(), orden: [], veredictos: new Map(), destapado: false, comodin: null, golpe: null, limite: null, vuelta: null, usadas: new Set(), pasos: [], serie: 0 });
   bd.crear('CREATE TABLE IF NOT EXISTS sala (id INTEGER PRIMARY KEY, datos TEXT NOT NULL)');
   const MAPAS = ['puntos', 'apuestas', 'respuestas', 'veredictos'], CONJUNTOS = ['hechas', 'fallado', 'usadas'];
   // lo que es de la prueba en marcha, y no de toda la partida
-  const DE_PRUEBA = ['fase', 'pista', 'turno', 'acierto', 'lamina', 'video', 'visto', 'orden', 'destapado', 'comodin', 'golpe', 'hechas', 'fallado', 'apuestas', 'respuestas', 'veredictos'];
+  const DE_PRUEBA = ['fase', 'pista', 'turno', 'acierto', 'lamina', 'video', 'visto', 'orden', 'destapado', 'comodin', 'golpe', 'limite', 'hechas', 'fallado', 'apuestas', 'respuestas', 'veredictos'];
   const plano = (o, claves = Object.keys(o)) => Object.fromEntries(claves.map(k => [k, MAPAS.includes(k) || CONJUNTOS.includes(k) ? [...o[k]] : o[k]]));
   const vivo = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, MAPAS.includes(k) ? new Map(v) : CONJUNTOS.includes(k) ? new Set(v) : v]));
   function recuperar() {
@@ -71,9 +73,17 @@ export default function ({ ruta, bd, emitir, conectados, usuario, Fallo }) {
   /** Todo cambio de puntos pasa por aquí, para que se pueda deshacer. cambios: [[id, cuánto], ...] */
   function sumar(...cambios) {
     for (const [id, n] of cambios) s.puntos.set(id, s.puntos.get(id) + n);
-    s.historial.push({ cambios, texto: cambios.map(([id, n]) => `${usuario(id)?.nombre || 'Alguien'} ${signo(n)}`).join(', ') });
+    s.historial.push({ n: ++s.serie, cambios, texto: cambios.map(([id, n]) => `${usuario(id)?.nombre || 'Alguien'} ${signo(n)}`).join(', ') });
     if (s.historial.length > 30) s.historial.shift();
   }
+
+  /** Hace algo que se puede rectificar: guarda cómo estaba la prueba y qué puntos se mueven. */
+  function juicio(hacer) {
+    const antes = plano(s, DE_PRUEBA), desde = s.serie; hacer();
+    s.pasos.push({ antes, puntos: s.historial.filter(h => h.n > desde).map(h => h.n) });
+    return cambio();
+  }
+  const devolver = h => { for (const [id, n] of h.cambios) if (s.puntos.has(id)) s.puntos.set(id, s.puntos.get(id) - n); };
 
   const tope = id => Math.max(s.puntos.get(id), (esTablero() ? casilla(s.pista) : prueba()).valor); // nadie se queda sin poder apostar por ir perdiendo
   /** Lo que gana o pierde cada uno al destaparse. Sin apuesta, quien no contesta no pierde nada. */
@@ -92,17 +102,17 @@ export default function ({ ruta, bd, emitir, conectados, usuario, Fallo }) {
     const con = conectados(), k = s.concurso, p = prueba(), x = actual(), v = enPantalla(), presento = yo.id === s.presentador, sigue = s.vuelta ? null : k?.pruebas[s.prueba + 1];
     return {
       version, fase: s.fase, terminado: terminado(),
-      concurso: k && { nombre: k.nombre, restar: k.restar, pruebas: k.pruebas.length },
+      concurso: k && { nombre: k.nombre, restar: k.restar, segundos: k.segundos || 0, pruebas: k.pruebas.length },
       prueba: p && { n: s.prueba + 1, tipo: p.tipo, modo: modo(), titulo: titulo(p), clase: TITULO[p.tipo], aparte: !!s.vuelta, sigue: sigue ? titulo(sigue) : null, ...(p.tipo === 'tablero' ? { categorias: p.categorias.map((c, i) => ({ nombre: c.nombre, casillas: c.casillas.map((y, f) => ({ valor: y.valor, libre: llena(y) && !s.hechas.has(i * filas() + f) })) })) } : {}) },
       hechas: s.hechas.size,
       presentador: s.presentador && usuario(s.presentador), presente: con.includes(s.presentador),
       jugadores: [...s.puntos].map(([id, puntos]) => ({ usuario: usuario(id), puntos, conectado: con.includes(id), fallado: s.fallado.has(id), listo: s.fase === 'apuestas' ? s.apuestas.has(id) : s.fase === 'respuestas' && !!s.respuestas.get(id)?.listo })).filter(j => j.usuario),
-      turno: s.turno, acierto: s.acierto,
+      turno: s.turno, acierto: s.acierto, queda: s.fase === 'turno' && s.limite ? Math.max(0, s.limite - Date.now()) : null, // en milisegundos, por si el reloj del móvil no va en hora
       comodin: comodin() && { tipo: comodin(), categoria: p.categorias[Math.floor(s.pista / filas())].nombre, valor: casilla(s.pista).valor, golpe: s.golpe, ...(s.fase === 'blanco' ? { blancos: blancos() } : {}), ...(s.fase === 'apostando' && s.turno === yo.id ? { tope: tope(yo.id) } : {}) },
       final: porEscrito() && s.fase !== 'fin' ? verFinal(yo.id) : null,
       pista: x && { categoria: esTablero() ? p.categorias[Math.floor(s.pista / filas())].nombre : titulo(p), valor: ['apuesta', 'libre'].includes(modo()) ? null : valor(), texto: v.texto, imagen: v.imagen, video: v.video && { n: s.video, largo: v.video.a - v.video.de, tapado: !!v.video.tapado, ...(presento || s.visto ? v.video : {}) }, ...(['blanco', 'resuelta'].includes(s.fase) || presento ? { respuesta: x.respuesta } : {}) },
       ...(presento ? {
-        ultimo: s.historial.at(-1)?.texto || null, reserva: (k?.reserva || []).map((r, n) => ({ n, titulo: titulo(r), usada: s.usadas.has(n) })),
+        ultimo: s.historial.at(-1)?.texto || null, rectifica: s.pasos.length > 0, reserva: (k?.reserva || []).map((r, n) => ({ n, titulo: titulo(r), usada: s.usadas.has(n) })),
         lamina: x?.presenta ? { n: s.lamina, de: x.laminas.length, luego: x.laminas[s.lamina + 1]?.imagen ?? null } : null
       } : {})
     };
@@ -112,7 +122,7 @@ export default function ({ ruta, bd, emitir, conectados, usuario, Fallo }) {
   const alSalir = () => prueba().directo ? 'abierta' : 'leyendo';
   /** Deja lista la prueba que toca, desde el principio. */
   function arrancar() {
-    Object.assign(s, vivo(plano(nueva(), DE_PRUEBA)));
+    Object.assign(s, vivo(plano(nueva(), DE_PRUEBA))); s.pasos = [];
     s.fase = esTablero() ? 'tablero' : { pulsador: alSalir(), escrito: 'respuestas', cerca: 'respuestas', apuesta: 'apuestas', libre: 'libre' }[modo()];
   }
   /** Empieza la prueba número i, o acaba el concurso si ya no quedan. */
@@ -121,6 +131,7 @@ export default function ({ ruta, bd, emitir, conectados, usuario, Fallo }) {
   }
   /** Alguien deja de jugar, porque se va o porque pasa a ser el host. */
   function fuera(id) {
+    if (s.puntos.has(id)) s.pasos = []; // no se puede volver a cuando aún estaba
     s.puntos.delete(id); s.fallado.delete(id); s.apuestas.delete(id); s.respuestas.delete(id);
     if (s.turno === id) { s.fase = s.fase === 'apostando' ? 'comodin' : comodin() === 'apuesta' ? 'resuelta' : 'abierta'; s.turno = null; }
     if (s.fase === 'blanco' && (s.acierto === id || !blancos().length)) s.fase = 'resuelta';
@@ -172,7 +183,7 @@ export default function ({ ruta, bd, emitir, conectados, usuario, Fallo }) {
     manda(yo); enFase('tablero');
     const x = Number.isInteger(d.n) && d.n >= 0 && casilla(d.n);
     if (!x || !llena(x) || s.hechas.has(d.n)) throw new Fallo(400, 'Esa casilla no se puede abrir.');
-    s.pista = d.n; s.comodin = s.puntos.size ? x.comodin : null; s.fase = s.comodin ? 'comodin' : alSalir(); s.fallado.clear(); s.apuestas.clear(); s.turno = s.acierto = s.golpe = null; sinVideo();
+    s.pista = d.n; s.comodin = s.puntos.size ? x.comodin : null; s.fase = s.comodin ? 'comodin' : alSalir(); s.fallado.clear(); s.apuestas.clear(); s.turno = s.acierto = s.golpe = null; s.pasos = []; sinVideo();
     return cambio();
   });
   // el host pasa del comodín a la pista; si es de apuesta, dice antes quién la juega (o nadie, para elegir a otra persona)
@@ -186,31 +197,38 @@ export default function ({ ruta, bd, emitir, conectados, usuario, Fallo }) {
   ruta('POST', '/blanco', 1, ({ yo, d }) => {
     enFase('blanco'); if (yo.id !== s.acierto && yo.id !== s.presentador) throw new Fallo(403, 'Lo elige quien ha acertado.');
     const b = d.a == null ? null : blancos().find(x => x.id === d.a); if (b === undefined) throw new Fallo(400, 'Elige a otra persona.');
-    if (b) { sumar([b.id, -b.n], ...(comodin() === 'robar' ? [[s.acierto, b.n]] : [])); s.golpe = { a: b.id, n: b.n }; }
-    s.fase = 'resuelta'; return cambio();
+    return juicio(() => { if (b) { sumar([b.id, -b.n], ...(comodin() === 'robar' ? [[s.acierto, b.n]] : [])); s.golpe = { a: b.id, n: b.n }; } s.fase = 'resuelta'; });
   });
   ruta('POST', '/abrir', 1, ({ yo }) => { manda(yo); enFase('leyendo'); s.fase = 'abierta'; return cambio(); });
   ruta('POST', '/pulsar', 1, ({ yo }) => {
     // gana la primera petición que llega: Node las atiende de una en una
     if (!s.puntos.has(yo.id)) throw new Fallo(403, 'Únete primero a la partida.');
     if (s.fase !== 'abierta' || s.fallado.has(yo.id)) return { ok: false };
-    s.turno = yo.id; s.fase = 'turno'; s.video = 0;
+    s.turno = yo.id; s.fase = 'turno'; s.video = 0; s.limite = s.concurso.segundos ? Date.now() + s.concurso.segundos * 1000 : null;
     return cambio();
   });
   ruta('POST', '/juzgar', 1, ({ yo, d }) => {
     manda(yo); enFase('turno');
     if (typeof d.bien !== 'boolean') throw new Fallo(400, 'Falta decir si ha acertado.');
-    const id = s.turno, n = valor(), sola = comodin() === 'apuesta'; s.turno = null; if (sola) s.video = 0;
-    if (d.bien) { if (n) sumar([id, n]); s.acierto = id; s.fase = blancos().length ? 'blanco' : 'resuelta'; }
-    else { if (n && (sola || s.concurso.restar)) sumar([id, -n]); s.fallado.add(id); s.fase = sola || [...s.puntos.keys()].every(j => s.fallado.has(j)) ? 'resuelta' : 'abierta'; }
-    return cambio();
+    return juicio(() => {
+      const id = s.turno, n = valor(), sola = comodin() === 'apuesta'; s.turno = null; if (sola) s.video = 0;
+      if (d.bien) { if (n) sumar([id, n]); s.acierto = id; s.fase = blancos().length ? 'blanco' : 'resuelta'; }
+      else { if (n && (sola || s.concurso.restar)) sumar([id, -n]); s.fallado.add(id); s.fase = sola || [...s.puntos.keys()].every(j => s.fallado.has(j)) ? 'resuelta' : 'abierta'; }
+    });
+  });
+  // vuelve justo a antes del último juicio, con sus puntos; si mientras tanto ha pulsado otra persona, ya no cuenta
+  ruta('POST', '/rectificar', 1, ({ yo }) => {
+    manda(yo); const p = s.pasos.pop(); if (!p) throw new Fallo(409, 'No hay nada que rectificar.');
+    for (const h of s.historial.filter(h => p.puntos.includes(h.n))) devolver(h);
+    s.historial = s.historial.filter(h => !p.puntos.includes(h.n));
+    Object.assign(s, vivo(p.antes), { video: 0, limite: null }); return cambio();
   });
   ruta('POST', '/resolver', 1, ({ yo }) => { manda(yo); enFase('leyendo', 'abierta', 'libre'); s.fase = 'resuelta'; return cambio(); });
   ruta('POST', '/volver', 1, ({ yo }) => {
     manda(yo);
-    if (s.vuelta) { enFase('resuelta', 'libre'); const { n, ...antes } = s.vuelta; Object.assign(s, vivo(antes), { vuelta: null }); return cambio(); }
+    if (s.vuelta) { enFase('resuelta', 'libre'); const { n, ...antes } = s.vuelta; Object.assign(s, vivo(antes), { vuelta: null, pasos: [] }); return cambio(); }
     enFase('resuelta'); if (!esTablero()) throw new Fallo(409, 'Ahora no toca eso.');
-    s.hechas.add(s.pista); s.pista = s.acierto = null; s.fallado.clear(); s.fase = 'tablero'; sinVideo();
+    s.hechas.add(s.pista); s.pista = s.acierto = null; s.pasos = []; s.fallado.clear(); s.fase = 'tablero'; sinVideo();
     if (terminado() && s.prueba === s.concurso.pruebas.length - 1) s.fase = 'fin';
     return cambio();
   });
@@ -254,9 +272,10 @@ export default function ({ ruta, bd, emitir, conectados, usuario, Fallo }) {
   ruta('POST', '/veredicto', 1, ({ yo, d }) => {
     manda(yo); enFase('revelar'); if (s.destapado) throw new Fallo(409, 'Ahora no toca eso.');
     if (typeof d.bien !== 'boolean') throw new Fallo(400, 'Falta decir si ha acertado.');
-    const id = s.orden[s.veredictos.size]; s.apuestas.set(id, Math.min(s.apuestas.get(id) || 0, Math.max(0, tope(id)))); // por si le han quitado puntos después de apostar
-    s.veredictos.set(id, d.bien); s.destapado = true; const n = premio(id, d.bien); if (n) sumar([id, n]);
-    return cambio();
+    return juicio(() => {
+      const id = s.orden[s.veredictos.size]; s.apuestas.set(id, Math.min(s.apuestas.get(id) || 0, Math.max(0, tope(id)))); // por si le han quitado puntos después de apostar
+      s.veredictos.set(id, d.bien); s.destapado = true; const n = premio(id, d.bien); if (n) sumar([id, n]);
+    });
   });
   ruta('POST', '/destapar', 1, ({ yo }) => {
     manda(yo); enFase('revelar'); if (!s.destapado) throw new Fallo(409, 'Ahora no toca eso.');
@@ -276,8 +295,7 @@ export default function ({ ruta, bd, emitir, conectados, usuario, Fallo }) {
   ruta('POST', '/quitar', 1, ({ yo, d }) => { manda(yo); if (conectados().includes(juega(d.a))) throw new Fallo(409, 'Esa persona sigue en la partida.'); fuera(d.a); return cambio(); });
   ruta('POST', '/deshacer', 1, ({ yo }) => {
     manda(yo); const h = s.historial.pop(); if (!h) throw new Fallo(409, 'No hay nada que deshacer.');
-    for (const [id, n] of h.cambios) if (s.puntos.has(id)) s.puntos.set(id, s.puntos.get(id) - n);
-    return cambio();
+    devolver(h); return cambio();
   });
 
   // emotes: no se guardan, solo se reparten a quien tenga el juego abierto
