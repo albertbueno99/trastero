@@ -10,10 +10,11 @@ import { numero } from './concursos.js';
 
 class Fallo extends Error { constructor(estado, texto) { super(texto); this.estado = estado; } }
 const dir = mkdtempSync(join(tmpdir(), 'zantex-')), gente = { 1: 'Pre', 2: 'Ana', 3: 'Zoe' };
-const bd = abrirJuego(dir, 'zantex-party'); let con = [1, 2, 3], rutas;
-const arrancar = () => { rutas = []; montar({ bd, Fallo, emitir() {}, conectados: () => con, usuario: id => gente[id] ? { id, nombre: gente[id] } : null, ruta: (m, p, n, f) => rutas.push([m, new RegExp('^' + p.replace(':n', '(\\d+)') + '$'), f]) }); };
+const bd = abrirJuego(dir, 'zantex-party'); let con = [1, 2, 3], rutas, sala, avisos = [];
+const arrancar = () => { rutas = []; montar({ bd, Fallo, emitir(d, a) { avisos.push([d, a]); }, conectados: () => con, usuario: id => gente[id] ? { id, nombre: gente[id] } : null, ruta: (m, p, n, f) => rutas.push([m, new RegExp('^' + p.replaceAll(':n', '(\\d+)') + '$'), f]) }); };
 arrancar(); after(() => { bd.cerrar(); rmSync(dir, { recursive: true, force: true }); });
-const pide = (m, id, u, d = {}) => { for (const [m2, re, f] of rutas) { const ok = m === m2 && u.match(re); if (ok) return f({ yo: { id, nombre: gente[id] }, d }, ...ok.slice(1).map(Number)); } throw new Error('sin ruta ' + u); };
+// lo que no es de los concursos ni de la lista va a la partida en la que se está probando
+const pide = (m, id, u, d = {}) => { if (!/^\/(concurso|imagen|partida)/.test(u)) u = `/partida/${sala}${u}`; for (const [m2, re, f] of rutas) { const ok = m === m2 && u.match(re); if (ok) return f({ yo: { id, nombre: gente[id] }, d }, ...ok.slice(1).map(Number)); } throw new Error('sin ruta ' + u); };
 const ve = (id, u = '/estado') => pide('GET', id, u), haz = (id, u, d) => pide('POST', id, u, d), falla = (e, f) => assert.throws(f, x => x.estado === e);
 const puntos = () => Object.fromEntries(ve(1).jugadores.map(j => [j.usuario.nombre, j.puntos]));
 let id, img;
@@ -62,7 +63,7 @@ test('los concursos de serie están completos, se copian con sus dibujos y no se
   falla(404, () => ve(2, `/imagen/${1e9 + 1}`));
 });
 test('partida: elegir concurso, casillas vacías, imagen en pantalla y secreto', () => {
-  haz(1, '/presentar'); haz(2, '/unirse'); haz(3, '/unirse'); falla(409, () => haz(1, '/elegir', { n: 0 })); falla(403, () => haz(2, '/preparar', { concurso: id }));
+  sala = haz(1, '/partidas').id; haz(2, '/unirse'); haz(3, '/unirse'); falla(409, () => haz(1, '/elegir', { n: 0 })); falla(403, () => haz(2, '/preparar', { concurso: id }));
   falla(409, () => haz(1, '/preparar', { concurso: haz(1, '/concursos', {}).id })); haz(1, '/preparar', { concurso: id });
   falla(400, () => haz(1, '/elegir', { n: 1 })); haz(1, '/elegir', { n: 4 });
   assert.equal(ve(2).pista.respuesta, undefined); assert.equal(ve(1).pista.respuesta, 'Foto'); assert.ok(ve(2, `/imagen/${img}`).datos);
@@ -204,7 +205,7 @@ test('comodines: escondidos hasta que se abren, doble, apuesta, robar y restar',
 });
 test('una partida guardada con la versión anterior se puede seguir', () => {
   const categorias = [{ nombre: 'A', casillas: [{ valor: 100, texto: 'x', respuesta: 'y', imagen: null }] }];
-  bd.haz('UPDATE sala SET datos = ? WHERE id = 1', JSON.stringify({ presentador: 1, concurso: { id: 5, nombre: 'V', restar: true, categorias }, puntos: [[2, 70]], hechas: [], fase: 'tablero', pista: null, turno: null, fallado: [], acierto: null, historial: [] }));
+  bd.haz('DELETE FROM sala'); sala = 1; bd.haz('INSERT INTO sala VALUES (1, ?)', JSON.stringify({ presentador: 1, concurso: { id: 5, nombre: 'V', restar: true, categorias }, puntos: [[2, 70]], hechas: [], fase: 'tablero', pista: null, turno: null, fallado: [], acierto: null, historial: [] }));
   arrancar(); assert.deepEqual(puntos(), { Ana: 70 }); haz(1, '/elegir', { n: 0 }); haz(1, '/resolver'); haz(1, '/volver'); assert.equal(ve(1).fase, 'fin');
 });
 test('rectificar: vuelve a antes del juicio, con sus puntos', () => {
@@ -225,4 +226,31 @@ test('cuenta atrás: empieza al pulsar y solo avisa', () => {
   const empieza = segundos => { haz(1, u + '/ajustes', { segundos }); haz(1, '/reiniciar'); haz(1, '/preparar', { concurso: c }); haz(1, '/elegir', { n: 0 }); haz(1, '/abrir'); assert.equal(ve(2).queda, null); haz(2, '/pulsar'); };
   empieza(5); const { queda } = ve(3); assert.ok(queda > 4000 && queda <= 5000); haz(1, '/juzgar', { bien: false }); assert.equal(ve(1).queda, null); haz(3, '/pulsar'); assert.ok(ve(1).queda > 4000, 'cada persona tiene su tiempo');
   empieza(0); assert.equal(ve(1).queda, null); haz(1, '/reiniciar'); haz(1, u + '/borrar');
+});
+test('varias partidas a la vez, y cada persona en una como mucho', () => {
+  const mira = (id, n, u = '/estado') => pide('GET', id, `/partida/${n}${u}`), en = (id, n, u, d) => pide('POST', id, `/partida/${n}${u}`, d), abiertas = id => ve(id, '/partidas').partidas;
+  haz(1, '/borrar'); falla(404, () => ve(1)); assert.deepEqual(abiertas(1), []); con = [1, 2, 3, 4]; gente[4] = 'Leo';
+  const a = haz(1, '/partidas', { concurso: 0 }).id, b = haz(2, '/partidas').id; assert.notEqual(a, b); falla(404, () => haz(3, '/partidas', { concurso: 777 }));
+  en(3, a, '/unirse'); en(4, b, '/unirse'); en(1, a, '/elegir', { n: 0 }); assert.equal(mira(3, a).fase, 'leyendo'); assert.equal(mira(4, b).fase, 'eleccion'); falla(403, () => en(2, a, '/abrir'));
+  assert.deepEqual(abiertas(3).map(p => [p.id, p.soy, p.concurso, p.fase, p.jugadores.length]), [[a, 'jugador', 'Concurso de ejemplo', 'jugando', 1], [b, null, null, 'eleccion', 1]]);
+  arrancar(); assert.equal(mira(3, a).fase, 'leyendo', 'las dos sobreviven a un reinicio'); assert.equal(mira(4, b).fase, 'eleccion');
+  en(1, a, '/puntos', { a: 3, cuanto: 70 }); assert.deepEqual(mira(3, b).otra, { host: false, puntos: 70 }); assert.deepEqual(mira(1, b).otra, { host: true, puntos: 0 }); assert.equal(mira(3, a).otra, null);
+  en(3, b, '/unirse'); assert.deepEqual(mira(1, a).jugadores, []); assert.equal(mira(2, b).jugadores.length, 2, 'al entrar en una se deja la otra');
+  en(1, b, '/unirse'); falla(404, () => mira(1, a)); assert.equal(abiertas(1).length, 1, 'sin nadie, se cierra'); falla(403, () => en(1, b, '/borrar'));
+  en(2, b, '/salir'); assert.equal(mira(1, b).presentador, null); en(1, b, '/presentar'); assert.equal(mira(3, b).presentador.id, 1); assert.equal(mira(3, b).jugadores.length, 2);
+  // sin nadie conectado solo la ve quien estaba, y al cabo de unas horas se olvida
+  con = [2]; assert.deepEqual(abiertas(2), []); assert.equal(abiertas(3).length, 1); const ahora = Date.now; Date.now = () => ahora() + 13 * 3600e3; try { assert.deepEqual(abiertas(3), []); } finally { Date.now = ahora; } falla(404, () => mira(1, b)); con = [1, 2, 3, 4];
+});
+test('invitar, cambiar de concurso con la misma gente y terminar antes de tiempo', () => {
+  sala = haz(1, '/partidas').id; haz(2, '/unirse'); const otra = haz(4, '/partidas').id; falla(409, () => haz(1, '/terminar'));
+  falla(403, () => ve(3, '/libres')); assert.deepEqual(ve(1, '/libres').libres.map(l => [l.usuario.id, l.ocupado]), [[3, false], [4, true]]);
+  falla(403, () => haz(3, '/invitar', { a: 4 })); falla(400, () => haz(1, '/invitar', { a: 2 })); falla(400, () => haz(1, '/invitar', { a: 9 })); avisos = []; haz(1, '/invitar', { a: 3 }); assert.deepEqual(avisos, [[{ invita: { partida: sala, de: { id: 1, nombre: 'Pre' }, concurso: null } }, [3]]]); falla(429, () => haz(1, '/invitar', { a: 3 }));
+  haz(1, '/preparar', { concurso: 0 }); haz(1, '/puntos', { a: 2, cuanto: 90 }); haz(1, '/aparte', { n: 0 }); falla(403, () => haz(2, '/terminar')); haz(1, '/terminar'); let v = ve(2); assert.equal(v.fase, 'fin'); assert.equal(v.prueba.aparte, false); assert.deepEqual(puntos(), { Ana: 90 }); falla(409, () => haz(1, '/terminar'));
+  falla(404, () => haz(1, '/reiniciar', { concurso: 777 })); assert.equal(ve(1).fase, 'fin'); haz(1, '/reiniciar', { concurso: 0 }); v = ve(2); assert.equal(v.fase, 'tablero'); assert.deepEqual(puntos(), { Ana: 0 });
+  haz(1, '/borrar'); pide('POST', 4, `/partida/${otra}/salir`); assert.deepEqual(ve(1, '/partidas').partidas, []);
+});
+test('mirar un concurso sin duplicarlo', () => {
+  const serie = ve(3, '/concursos').concursos.find(c => !c.autor && c.id), { pruebas } = ve(3, `/concurso/${serie.id}/ver`), foto = pruebas[0].categorias.flatMap(c => c.casillas).find(x => x.imagen);
+  assert.ok(foto.respuesta); assert.ok(ve(3, `/concurso/${serie.id}/imagen/${foto.imagen}`).datos); falla(404, () => ve(3, `/concurso/0/imagen/${foto.imagen}`));
+  const c = haz(1, '/concursos', {}).id; falla(404, () => ve(3, `/concurso/${c}/ver`)); haz(1, `/concurso/${c}/ajustes`, { compartido: true }); assert.ok(ve(3, `/concurso/${c}/ver`).pruebas); falla(404, () => ve(3, `/concurso/${c}`));
 });
