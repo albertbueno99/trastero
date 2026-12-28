@@ -1,5 +1,5 @@
 /* Kofutopia. Pensado primero para el móvil: botones grandes, todo al alcance del pulgar. */
-:root { --fondo: #121826; --panel: #1c2436; --panel2: #263149; --tinta: #eef2f8; --suave: #a9b4c8; --oro: #f5b942; --oro-t: #2a1c00; --malo: #e5564b; --borde: #33405c; color-scheme: dark; }
+:root { --fondo: #1b130d; --panel: #2a1e15; --panel2: #3a2a1d; --tinta: #f6eede; --suave: #c4b29a; --oro: #f0b541; --oro-t: #2a1c00; --malo: #e5564b; --borde: #55402c; color-scheme: dark; }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { height: 100%; }
 body { margin: 0; font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--fondo); color: var(--tinta); overscroll-behavior: none; }
@@ -62,8 +62,8 @@ button:disabled { opacity: .45; cursor: default; }
 .cifras { display: grid; justify-items: end; font-weight: 700; font-size: 15px; line-height: 1.25; white-space: nowrap; }
 .tablero { position: relative; flex: 1; min-height: 0; }
 #lienzo { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; display: block; }
-.cartel { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); max-width: calc(100% - 20px); padding: 8px 14px; border-radius: 99px; background: rgba(18, 24, 38, .9); border: 1px solid var(--borde); font-size: 14.5px; text-align: center; pointer-events: none; }
-.ficha { position: absolute; left: 8px; right: 8px; bottom: 8px; max-height: 52%; overflow-y: auto; padding: 12px 14px; border-radius: 18px; background: rgba(28, 36, 54, .97); border: 1px solid var(--borde); box-shadow: 0 8px 30px rgba(0, 0, 0, .45); overscroll-behavior: contain; }
+.cartel { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); max-width: calc(100% - 20px); padding: 8px 14px; border-radius: 99px; background: rgba(27, 19, 13, .9); border: 1px solid var(--borde); font-size: 14.5px; text-align: center; pointer-events: none; }
+.ficha { position: absolute; left: 8px; right: 8px; bottom: 8px; max-height: 52%; overflow-y: auto; padding: 12px 14px; border-radius: 18px; background: rgba(42, 30, 21, .97); border: 1px solid var(--borde); box-shadow: 0 8px 30px rgba(0, 0, 0, .45); overscroll-behavior: contain; }
 .ficha h3 { font-size: 17px; padding-right: 40px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .ficha h3 small { color: var(--suave); font-weight: 500; font-size: 13.5px; }
 .ficha p { font-size: 14.5px; color: var(--suave); margin-top: 6px; }
@@ -120,3 +120,24 @@ button:disabled { opacity: .45; cursor: default; }
   .pie .bt { flex: 0 1 170px; flex-direction: row; gap: 8px; }
   .pie .bt.pri { flex: 0 1 220px; }
 }
+
+/* recursos, edades y comercio */
+.recbar { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; width: 100%; padding: 5px 8px; border: 0; border-bottom: 1px solid var(--borde); background: var(--panel); }
+.recbar span { display: flex; align-items: baseline; justify-content: center; gap: 4px; font-size: 15px; white-space: nowrap; }
+.recbar b { font-size: 16px; }
+.recbar small { color: #8fd08f; font-size: 12px; font-weight: 600; }
+.acc.ancha { grid-column: 1 / -1; }
+.hoja h3 { font-size: 14px; text-transform: uppercase; letter-spacing: .06em; color: var(--suave); margin: 16px 0 8px; }
+.hoja h3.lejos, .hoja h3.lejos + .tecs { opacity: .55; }
+.edad { display: flex; align-items: center; gap: 10px; padding: 12px; border-radius: 14px; background: var(--panel2); border: 1px solid var(--oro); }
+.edad div { flex: 1; display: grid; }
+.edad span { font-size: 13.5px; color: var(--suave); }
+.recs { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.recs li { display: grid; grid-template-columns: auto 1fr; gap: 0 8px; align-items: center; padding: 10px 12px; border-radius: 12px; background: var(--panel2); }
+.recs span { grid-row: span 2; font-size: 26px; }
+.recs b { font-size: 20px; line-height: 1.1; }
+.recs em { font-style: normal; font-size: 13px; color: #8fd08f; }
+.recs small { display: none; }
+.trato { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.trato .ops { flex: 1; margin: 0; }
+.ops.chicas .op { min-height: 42px; font-size: 19px; padding: 0; }
