@@ -13,22 +13,25 @@
   <a class="redondo" id="menu" href="/" aria-label="Volver al menú de {{sitio}}" title="Volver al menú"></a>
   <b class="marca">Zantex <i>Party</i></b>
   <span class="cab-d">
+    <a class="redondo ancho" id="ir-concursos" href="#concursos" aria-label="Concursos" title="Crear y editar concursos"><span>Concursos</span></a>
     <button type="button" class="redondo" id="emotes" aria-expanded="false" aria-label="Emotes" title="Emotes" hidden></button>
     <button type="button" class="redondo" id="sonido" aria-label="Sonido" title="Sonido"></button>
     <a id="quien" href="/perfil" aria-label="Tu perfil" title="Tu perfil"></a>
   </span>
 </header>
 <main>
+  <section id="editor" hidden></section>
   <section id="escena"></section>
   <section id="mando"></section>
   <ul id="marcador" aria-label="Marcador"></ul>
 </main>
 <section id="panel" aria-label="Emotes" hidden></section>
-<p id="toast" role="status"></p>
+<p id="toast" role="status" popover="manual"></p>
 <script src="/comun.js?v={{v}}"></script>
 <!-- los emotes y sus sonidos son los de Kofufu -->
 <script src="/kofufu/sonido.js?v={{v}}"></script>
 <script src="/kofufu/emotes.js?v={{v}}"></script>
+<script src="/zantex-party/editor.js?v={{v}}"></script>
 <script src="/zantex-party/juego.js?v={{v}}"></script>
 </body>
 </html>
