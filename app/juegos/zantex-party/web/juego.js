@@ -185,6 +185,12 @@ async function hacer(b) {
   $('#ir-concursos').insertAdjacentHTML('afterbegin', svg('<path d="M4 20l1-4.500L16.500 4l3.500 3.500L8.500 19z"/>'));
   const pintarSonido = () => { $('#sonido').innerHTML = Sonido.activo() ? I.sonido : I.mudo; $('#sonido').setAttribute('aria-pressed', Sonido.activo()); };
   pintarSonido(); $('#sonido').onclick = () => { Sonido.alternar(); pintarSonido(); };
+  const pintarTema = () => {
+    const oscuro = Tema.actual() === 'oscuro', dice = oscuro ? 'Pasar a modo claro' : 'Pasar a modo oscuro';
+    $('#tema').innerHTML = oscuro ? svg('<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.600 5.600L7 7M17 17l1.400 1.400M18.400 5.600L17 7M7 17l-1.400 1.400"/>') : svg('<path d="M20 14.500A8.500 8.500 0 0 1 9.500 4 8.500 8.500 0 1 0 20 14.500z"/>');
+    $('#tema').title = dice; $('#tema').setAttribute('aria-label', dice);
+  };
+  Tema.alCambiar = pintarTema; pintarTema(); $('#tema').onclick = () => Tema.alternar();
   document.addEventListener('fullscreenchange', pintar);
   document.addEventListener('click', ev => {
     if (!e) return;

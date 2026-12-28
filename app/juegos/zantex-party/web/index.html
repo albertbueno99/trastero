@@ -6,6 +6,7 @@
 <meta name="robots" content="noindex">
 <title>Zantex Party</title>
 <meta name="theme-color" content="#e9e1e5">
+<script src="/zantex-party/tema.js?v={{v}}"></script>
 <link rel="icon" href="/zantex-party/icono.svg?v={{v}}">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -15,10 +16,11 @@
 <body>
 <header class="cab">
   <a class="redondo" id="menu" href="/" aria-label="Volver al menú de {{sitio}}" title="Volver al menú"></a>
-  <b class="marca"><img src="/zantex-party/icono.svg?v={{v}}" alt="" width="32" height="32">Zantex Party</b>
+  <b class="marca"><img src="/zantex-party/icono.svg?v={{v}}" alt="" width="32" height="32"><span>Zantex Party</span></b>
   <span class="cab-d">
     <a class="redondo ancho" id="ir-concursos" href="#concursos" aria-label="Concursos" title="Crear y editar concursos"><span>Concursos</span></a>
     <button type="button" class="redondo" id="emotes" aria-expanded="false" aria-label="Emotes" title="Emotes" hidden></button>
+    <button type="button" class="redondo" id="tema"></button>
     <button type="button" class="redondo" id="sonido" aria-label="Sonido" title="Sonido"></button>
     <a id="quien" href="/perfil" aria-label="Tu perfil" title="Tu perfil"></a>
   </span>
