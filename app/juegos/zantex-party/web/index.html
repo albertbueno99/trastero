@@ -9,7 +9,15 @@
 <link rel="stylesheet" href="/zantex-party/juego.css?v={{v}}">
 </head>
 <body>
-<header><a href="/">← {{sitio}}</a><b>Zantex Party</b><span id="quien"></span><button type="button" id="emotes" class="sec" aria-expanded="false" aria-label="Emotes" title="Emotes" hidden></button></header>
+<header class="cab">
+  <a class="redondo" id="menu" href="/" aria-label="Volver al menú de {{sitio}}" title="Volver al menú"></a>
+  <b class="marca">Zantex <i>Party</i></b>
+  <span class="cab-d">
+    <button type="button" class="redondo" id="emotes" aria-expanded="false" aria-label="Emotes" title="Emotes" hidden></button>
+    <button type="button" class="redondo" id="sonido" aria-label="Sonido" title="Sonido"></button>
+    <a id="quien" href="/perfil" aria-label="Tu perfil" title="Tu perfil"></a>
+  </span>
+</header>
 <main>
   <section id="escena"></section>
   <section id="mando"></section>

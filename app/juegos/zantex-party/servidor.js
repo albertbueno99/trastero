@@ -93,5 +93,16 @@ export default function ({ ruta, emitir, conectados, usuario, Fallo }) {
     emitir({ emote: { tipo: d.tipo, de: yo.id, a } });
     return { ok: true };
   });
-  ruta('POST', '/reiniciar', 1, ({ yo }) => { manda(yo); s = nueva(); return cambio(); });
+  ruta('POST', '/reiniciar', 1, ({ yo }) => {
+    // sigue la misma gente, a cero; quien ya no está conectado se queda fuera
+    manda(yo); const con = conectados(), siguen = [...s.puntos.keys()].filter(id => con.includes(id));
+    s = nueva(); s.presentador = yo.id; for (const id of siguen) s.puntos.set(id, 0);
+    return cambio();
+  });
+  ruta('POST', '/salir', 1, ({ yo }) => {
+    if (s.presentador === yo.id) s.presentador = null;
+    s.puntos.delete(yo.id); s.fallado.delete(yo.id);
+    if (s.turno === yo.id) { s.turno = null; s.fase = 'abierta'; }
+    return cambio();
+  });
 }
