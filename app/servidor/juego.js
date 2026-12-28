@@ -62,6 +62,17 @@ export function crearJuego(bd, avisar) {
     bd.haz('INSERT INTO votos VALUES (?, ?, ?) ON CONFLICT DO UPDATE SET lado = excluded.lado', cruce, usuario, lado);
     if (!comprobar(id)) avisar(id);
   }
+  /** El voto doble: uno por jugador y partida. Se gasta en el cruce abierto, antes o después de votar, y no se puede retirar. */
+  function doblar(id, usuario, cruce) {
+    bd.junto(() => {
+      const p = partida(id);
+      if (p.fase !== 'votando' || p.cruce !== cruce) throw new Fallo(409, 'Esta votación ya se ha cerrado.');
+      if (!bd.uno('SELECT 1 FROM jugadores WHERE partida = ? AND usuario = ?', id, usuario)) throw new Fallo(403, 'No estás en esta partida.');
+      if (bd.uno('SELECT 1 FROM dobles WHERE partida = ? AND usuario = ?', id, usuario)) throw new Fallo(409, 'Ya has gastado tu voto doble en esta partida.');
+      bd.haz('INSERT INTO dobles VALUES (?, ?, ?)', id, usuario, cruce);
+    });
+    avisar(id);
+  }
   /** Cierra la votación si ya no falta nadie. */
   function comprobar(id) {
     const p = partida(id); if (p.fase !== 'votando') return false;
@@ -72,8 +83,11 @@ export function crearJuego(bd, avisar) {
   function cerrar(id) {
     bd.junto(() => {
       const p = partida(id); if (p.fase !== 'votando') throw new Fallo(409, 'No hay ninguna votación abierta.');
-      const c = bd.uno('SELECT * FROM cruces WHERE id = ?', p.cruce), v = bd.todos('SELECT lado FROM votos WHERE cruce = ?', c.id);
-      const a = v.filter(x => x.lado === 'a').length, b = v.length - a;
+      const c = bd.uno('SELECT * FROM cruces WHERE id = ?', p.cruce);
+      // quien dobló y al final no votó recupera su voto doble
+      bd.haz('DELETE FROM dobles WHERE cruce = ? AND usuario NOT IN (SELECT usuario FROM votos WHERE cruce = ?)', c.id, c.id);
+      const v = bd.todos('SELECT v.lado, EXISTS (SELECT 1 FROM dobles d WHERE d.cruce = v.cruce AND d.usuario = v.usuario) AS doble FROM votos v WHERE v.cruce = ?', c.id);
+      const peso = k => v.reduce((n, x) => n + (x.lado === k ? 1 + x.doble : 0), 0), a = peso('a'), b = peso('b');
       const lado = a === b ? (randomInt(2) ? 'a' : 'b') : a > b ? 'a' : 'b';
       bd.haz('UPDATE cruces SET gana = ?, moneda = ? WHERE id = ?', c[lado], a === b ? randomInt(1, 1e9) : null, c.id);
       bd.haz(`UPDATE cruces SET ${c.pos % 2 ? 'b' : 'a'} = ? WHERE partida = ? AND ronda = ? AND pos = ?`, c[lado], id, c.ronda + 1, c.pos >> 1);
@@ -94,6 +108,7 @@ export function crearJuego(bd, avisar) {
       bd.haz('UPDATE cruces SET gana = NULL, moneda = NULL WHERE id = ?', c.id);
       bd.haz(`UPDATE cruces SET ${c.pos % 2 ? 'b' : 'a'} = NULL WHERE partida = ? AND ronda = ? AND pos = ?`, id, c.ronda + 1, c.pos >> 1);
       bd.haz('DELETE FROM votos WHERE cruce = ?', c.id);
+      bd.haz('DELETE FROM dobles WHERE cruce = ?', c.id); // al repetir, los votos dobles de este cruce se devuelven
       bd.haz("UPDATE partidas SET fase = 'votando' WHERE id = ?", id);
     });
     avisar(id);
@@ -112,6 +127,7 @@ export function crearJuego(bd, avisar) {
     const cs = new Map(bd.todos('SELECT * FROM canciones WHERE partida = ?', id).map(c => [c.id, c]));
     const cr = bd.todos('SELECT * FROM cruces WHERE partida = ? ORDER BY ronda, pos', id), rondas = cr.length ? cr.at(-1).ronda + 1 : 0;
     const votos = bd.todos('SELECT v.* FROM votos v JOIN cruces c ON c.id = v.cruce WHERE c.partida = ?', id);
+    const dobles = bd.todos('SELECT usuario, cruce FROM dobles WHERE partida = ?', id), doblo = (c, u) => dobles.some(d => d.cruce === c && d.usuario === u);
     const oculto = c => c.id === act && (p.fase === 'votando' || p.fase === 'revelando'); // resultado aún no público
     const eliminadas = new Set(), porCruce = new Map();
     for (const v of votos) (porCruce.get(v.cruce) || porCruce.set(v.cruce, []).get(v.cruce)).push(v);
@@ -120,7 +136,7 @@ export function crearJuego(bd, avisar) {
     const canciones = {};
     for (const c of cs.values()) if (c.sonada) canciones[c.id] = { id: c.id, video: c.video, titulo: c.titulo, origen: c.origen, tapar: !!c.tapar, ...(eliminadas.has(c.id) ? { de: c.usuario } : {}) };
     const slot = (c, k) => { const x = c[k]; if (c.directa && k === 'b') return { t: 'directa' }; if (!x) return { t: 'espera' }; return cs.get(x).sonada ? { t: 'cancion', c: x } : { t: 'oculta' }; };
-    const recuento = c => { const v = porCruce.get(c.id) || [], l = k => v.filter(x => x.lado === k).map(x => x.usuario); return { gana: c.gana === c.a ? 'a' : 'b', moneda: c.moneda, votos: { a: l('a'), b: l('b') } }; };
+    const recuento = c => { const v = porCruce.get(c.id) || [], l = k => v.filter(x => x.lado === k).map(x => x.usuario); const a = l('a'), b = l('b'), d = [...a, ...b].filter(u => doblo(c.id, u)), n = x => x.length + x.filter(u => d.includes(u)).length; return { gana: c.gana === c.a ? 'a' : 'b', moneda: c.moneda, votos: { a, b }, dobles: d, n: { a: n(a), b: n(b) } }; };
     const cruces = cr.map(c => {
       // el hueco de la ronda siguiente no puede chivar quién ha ganado antes de tiempo
       const tapa = k => { const de = cr.find(x => x.ronda === c.ronda - 1 && x.pos === c.pos * 2 + (k === 'b' ? 1 : 0)); return de && oculto(de) ? { t: 'espera' } : slot(c, k); };
@@ -131,7 +147,9 @@ export function crearJuego(bd, avisar) {
     let actual = null, porra = null;
     const cAct = cr.find(c => c.id === act), han = new Set((porCruce.get(act) || []).map(v => v.usuario));
     if (p.estado === 'juego' && cAct && p.fase !== 'porra') {
-      actual = { id: act, a: cAct.a, b: cAct.b, ...ronda(cAct), miVoto: (porCruce.get(act) || []).find(v => v.usuario === yo.id)?.lado || null };
+      actual = { id: act, a: cAct.a, b: cAct.b, ...ronda(cAct), miVoto: (porCruce.get(act) || []).find(v => v.usuario === yo.id)?.lado || null,
+        // de los votos dobles en juego solo se sabe cuántos hay; quién y a qué canción, cuando se cuente
+        dobles: dobles.filter(d => d.cruce === act).length, miDoble: doblo(act, yo.id) ? 'aqui' : dobles.some(d => d.usuario === yo.id) ? 'gastado' : 'libre' };
       if (p.fase === 'resultado' || (p.fase === 'revelando' && esAdmin)) actual.resultado = recuento(cAct);
       if (p.fase === 'resultado') actual.ultimo = !cr.some(c => !c.gana);
     }
@@ -162,5 +180,5 @@ export function crearJuego(bd, avisar) {
     };
   }
   for (const p of bd.todos("SELECT id FROM partidas WHERE fase = 'revelando'")) vigilar(p.id, 5000);
-  return { partida, empezar, siguiente, votar, comprobar, cerrar, revelado, repetir, apostar, ver, vigilar, totalRondas };
+  return { partida, empezar, siguiente, votar, doblar, comprobar, cerrar, revelado, repetir, apostar, ver, vigilar, totalRondas };
 }

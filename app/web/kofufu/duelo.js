@@ -50,6 +50,22 @@ function iconosJug(ul, e, hecho, urge) {
   }
 }
 
+/* ---------- voto doble ---------- */
+const fraseDobles = n => n === 1 ? 'Hay un voto doble en juego' : `Hay ${n} votos dobles en juego`;
+const caraVoto = (e, r, u) => { const j = jugadorDe(e, u), d = r.dobles.includes(u); return `<span${d ? ' class="x2"' : ''} title="${h(j.nombre)}${d ? ', con voto doble' : ''}">${avatar(j)}${d ? '<i>×2</i>' : ''}</span>`; };
+/** Toda la mesa se entera de que alguien ha gastado su voto doble; ni quién ni a qué canción. */
+function fxDoble(suena) {
+  $('.doble-fx')?.remove();
+  const d = document.createElement('div'); d.className = 'doble-fx'; d.setAttribute('role', 'status');
+  const chispas = Array.from({ length: 28 }, (_, i) => `<i style="--g:${(i / 28 * 360 + Math.random() * 12).toFixed(1)}deg;--l:${(26 + Math.random() * 40).toFixed(1)}vmax;--d:${(Math.random() * .3).toFixed(2)}s;--w:${(5 + Math.random() * 9).toFixed(1)}px"></i>`).join('');
+  d.innerHTML = `<div class="dfx-luz"></div><div class="dfx-rayos"></div><div class="dfx-ch" aria-hidden="true">${chispas}</div><div class="dfx-c"><b class="dfx-x" aria-hidden="true"><span>×</span>2</b><strong>¡Voto doble!</strong><p>Alguien acaba de gastar el suyo en este cruce.<br>Nadie sabe quién ni a qué canción.</p></div>`;
+  document.body.append(d);
+  const due = $('.duelo'); if (due) { due.classList.remove('dfx-t'); void due.offsetWidth; due.classList.add('dfx-t'); }
+  if (suena) Sonido.doble();
+  if (navigator.vibrate) navigator.vibrate([70, 50, 70, 50, 240]);
+  setTimeout(() => d.remove(), 3700);
+}
+
 /* ---------- pantalla compartida ---------- */
 function vistaPantalla(main, inicial) {
   let clave = '', parte = null;
@@ -63,7 +79,7 @@ function vistaPantalla(main, inicial) {
 }
 
 function dueloPantalla(main, e0) {
-  let e = e0, local = 'votando', primera = true, vivo = true, tictac = 0, raf = 0, moneda = null, contados = 0;
+  let e = e0, local = 'votando', primera = true, vivo = true, tictac = 0, raf = 0, moneda = null, contados = 0, dob = 0;
   const esperas = new Set(), luego = (f, ms) => { const t = setTimeout(() => { esperas.delete(t); if (vivo) f(); }, ms); esperas.add(t); };
   const [A, B] = marcos(e), C = { a: A, b: B }, rep = {};
 
@@ -77,7 +93,7 @@ function dueloPantalla(main, e0) {
       <button type="button" class="mini ver" data-ver="${l}" aria-pressed="${c.tapar}">${I.ojo}<span>${c.tapar ? 'Ver vídeo' : 'Solo audio'}</span></button></div>
     <div class="ficha"><h2>${h(c.titulo)}</h2><p>${h(c.origen)}</p></div>
     <div class="res"><div class="barra"><i></i></div><b class="num">0</b></div></article>`;
-  main.innerHTML = `<div class="duelo es-pantalla" data-fase="votando"><div class="due-cab"><h1>${h(e.actual.nombre)}</h1><p class="cruce-n">${e.actual.de > 1 ? `Cruce ${e.actual.num} de ${e.actual.de}` : 'El último cruce'}</p></div>
+  main.innerHTML = `<div class="duelo es-pantalla" data-fase="votando"><div class="due-cab"><h1>${h(e.actual.nombre)}</h1><p class="cruce-n">${e.actual.de > 1 ? `Cruce ${e.actual.num} de ${e.actual.de}` : 'El último cruce'}</p><p class="hay-doble" hidden></p></div>
     <ul class="jugadores" style="--n:${e.jugadores.length}"></ul>
     <div class="ring">${lado('a', A)}<div class="vs" aria-hidden="true"><span class="vs-t">VS</span></div>${lado('b', B)}</div>
     <canvas class="mesa" aria-hidden="true"></canvas><p class="sale" aria-hidden="true"></p>
@@ -171,7 +187,7 @@ function dueloPantalla(main, e0) {
     fase('cuenta'); msg('Votación cerrada'); Sonido.campana(2); luego(contar, quieto ? 50 : 1100);
   }
   function contar() {
-    const r = e.actual.resultado, a = r.votos.a.length, b = r.votos.b.length, tot = a + b, min = Math.min(a, b), T1 = 1500, T2 = 900, T3 = 1000;
+    const r = e.actual.resultado, a = r.n.a, b = r.n.b, tot = a + b, min = Math.min(a, b), T1 = 1500, T2 = 900, T3 = 1000;
     fase('recuento'); msg('Contando votos'); Sonido.redoble(2.4);
     if (quieto) { cifras(a, b, tot); return contado(r); }
     const t0 = performance.now();
@@ -185,11 +201,11 @@ function dueloPantalla(main, e0) {
       if (s < T1 + T2 + (a === b ? 0 : T3)) raf = requestAnimationFrame(paso); else { cifras(a, b, tot); contado(r); }
     })(t0);
   }
-  function votantes(r) { for (const l of ['a', 'b']) $(`.${l} .votantes`, due).innerHTML = r.votos[l].map(u => { const j = jugadorDe(e, u); return `<span title="${h(j.nombre)}">${avatar(j)}</span>`; }).join(''); }
+  function votantes(r) { for (const l of ['a', 'b']) $(`.${l} .votantes`, due).innerHTML = r.votos[l].map(u => caraVoto(e, r, u)).join(''); }
   function contado(r) {
     votantes(r);
     if (!r.moneda) return luego(() => fin(true), quieto ? 0 : 500);
-    fase('empate'); msg(`¡Empate a ${r.votos.a.length}! Que decida la moneda.`); Sonido.empate();
+    fase('empate'); msg(`¡Empate a ${r.n.a}! Que decida la moneda.`); Sonido.empate();
     luego(() => lanzar(r), quieto ? 50 : 1300);
   }
   const cargar = u => new Promise(ok => { const m = new Image(); m.onload = () => ok(m); m.onerror = () => { if (u.startsWith('data:')) return ok(m); cargar(lamina(3)).then(ok); }; m.src = u; });
@@ -224,17 +240,20 @@ function dueloPantalla(main, e0) {
     pon(ag, `<span>${r.moneda ? 'Pasa por la moneda' : d ? 'Pasa a ' + d : 'Gana la partida'}</span>`); ag.hidden = false;
     if (de) { const j = jugadorDe(e, de); pon(ap, `${avatar(j)}<span>La puso <b>${h(j.nombre)}</b></span>`); ap.hidden = false; }
     const ac = e.actual.porra?.[g] || [];
-    msg(fraseGana(e, C[g], r.moneda) + (ac.length ? ` ${ac.length === 1 ? 'Acertó' : 'Acertaron'} la porra: ${lista(ac.map(u => jugadorDe(e, u).nombre))}.` : ''));
+    msg(fraseGana(e, C[g], r.moneda) + (r.dobles.length ? ` Voto doble de ${lista(r.dobles.map(u => jugadorDe(e, u).nombre))}.` : '') + (ac.length ? ` ${ac.length === 1 ? 'Acertó' : 'Acertaron'} la porra: ${lista(ac.map(u => jugadorDe(e, u).nombre))}.` : ''));
     $('[data-sig]', due).textContent = e.actual.ultimo ? 'Ver la ganadora' : 'Siguiente cruce';
     $('.pie-b', due).classList.toggle('espera', e.fase !== 'resultado');
   }
 
   function actualizar(nuevo) {
     e = nuevo;
+    const nd = e.actual.dobles || 0, chip = $('.hay-doble', due);
+    if (!primera && nd > dob) fxDoble(true);
+    dob = nd; chip.hidden = !nd; if (nd) chip.textContent = fraseDobles(nd);
     if (e.fase === 'votando') { if (!['votando', 'urge'].includes(local)) { limpio(); contados = 0; } votacion(); }
     else if (e.fase === 'revelando') { if (['votando', 'urge'].includes(local)) { const han = e.jugadores.filter(j => j.votado).length; if (!primera && han > contados) Sonido.voto(han - 1); cerrada(); } }
     else if (e.fase === 'resultado') {
-      if (['votando', 'urge'].includes(local)) { const r = e.actual.resultado; clearInterval(tictac); tictac = 0; pausar(); $('.pie-c', due).hidden = true; jugadores(); cifras(r.votos.a.length, r.votos.b.length, r.votos.a.length + r.votos.b.length); votantes(r); fin(false); }
+      if (['votando', 'urge'].includes(local)) { const r = e.actual.resultado; clearInterval(tictac); tictac = 0; pausar(); $('.pie-c', due).hidden = true; jugadores(); cifras(r.n.a, r.n.b, r.n.a + r.n.b); votantes(r); fin(false); }
       else if (local === 'fin') { jugadores(); remate(); }
     }
     primera = false;
@@ -276,7 +295,7 @@ function porraPantalla(main, e0) {
 
 /* ---------- votar, desde el móvil ---------- */
 function vistaVotar(main, inicial) {
-  let clave = null, e = inicial, mio = null;
+  let clave = null, e = inicial, mio = null, dob = null;
   function montar() {
     if (e.fase === 'porra') {
       main.innerHTML = `<div class="porra es-mia"><div class="due-cab"><h1>Tu porra</h1><p class="cruce-n">${h(e.porra.nombre)}</p></div><ul class="jugadores"></ul><p class="porra-t">¿Quién gana cada cruce? Nadie ve lo que eliges. Esto no es tu voto.</p><ul class="apuestas"></ul><p class="msg" role="status"></p></div>`;
@@ -284,11 +303,16 @@ function vistaVotar(main, inicial) {
     }
     const [A, B] = marcos(e);
     const lado = (l, c) => `<button type="button" class="lado ${l}" data-votar="${l}" aria-pressed="false"><div class="video">${lam(imagenDe(c))}<div class="votantes"></div><p class="autor" hidden></p></div><div class="ficha"><h2>${h(c.titulo)}</h2><p>${h(c.origen)}</p></div><span class="marca">${I.ok}<span>Tu voto</span></span><div class="res"><b class="num"></b></div></button>`;
-    main.innerHTML = `<div class="duelo es-voto" data-fase="votando"><div class="due-cab"><h1>¿Con cuál te quedas?</h1><p class="cruce-n">${h(e.actual.nombre)}${e.actual.de > 1 ? `, cruce ${e.actual.num} de ${e.actual.de}` : ''}</p></div><ul class="jugadores"></ul>
-      <div class="ring">${lado('a', A)}<div class="vs" aria-hidden="true"><span class="vs-t">VS</span></div>${lado('b', B)}</div><footer class="pie"><p class="msg" role="status"></p><button type="button" class="btn sec" data-tiro hidden>Pegarme un tiro</button></footer></div>`;
+    main.innerHTML = `<div class="duelo es-voto" data-fase="votando"><div class="due-cab"><h1>¿Con cuál te quedas?</h1><p class="cruce-n">${h(e.actual.nombre)}${e.actual.de > 1 ? `, cruce ${e.actual.num} de ${e.actual.de}` : ''}</p><p class="hay-doble" hidden></p></div><ul class="jugadores"></ul>
+      <div class="ring">${lado('a', A)}<div class="vs" aria-hidden="true"><span class="vs-t">VS</span></div>${lado('b', B)}</div><footer class="pie"><p class="msg" role="status"></p><button type="button" class="btn doble" data-doble hidden></button><button type="button" class="btn sec" data-tiro hidden>Pegarme un tiro</button></footer></div>`;
   }
   main.addEventListener('click', async ev => {
-    const v = ev.target.closest('[data-votar]'), p = ev.target.closest('[data-apuesta]');
+    const v = ev.target.closest('[data-votar]'), p = ev.target.closest('[data-apuesta]'), d = ev.target.closest('[data-doble]');
+    if (d && e.fase === 'votando' && e.actual.miDoble === 'libre') {
+      const cruce = e.actual.id;
+      if (await confirmar('¿Gastar tu voto doble aquí?', 'Tu voto en este cruce valdrá por dos. Solo tienes uno en toda la partida y no se puede retirar. Todos verán que alguien lo ha usado, pero no quién ni a qué canción hasta que se cuenten los votos.', 'Gastar voto doble')) conBoton(d, () => enviar(`/partidas/${e.id}/doble`, { cruce }));
+      return;
+    }
     if (v && e.fase === 'votando') {
       const antes = mio; mio = v.dataset.votar; marcar(); Sonido.miVoto();
       try { await enviar(`/partidas/${e.id}/votar`, { cruce: e.actual.id, lado: mio }); } catch (x) { mio = antes; marcar(); aviso(x.message, true); }
@@ -310,11 +334,16 @@ function vistaVotar(main, inicial) {
   function actualizar(n) {
     e = n;
     const k = e.fase === 'porra' ? 'porra' : e.actual ? String(e.actual.id) : '';
-    if (k !== clave) { if (clave !== null && navigator.vibrate) navigator.vibrate(60); clave = k; mio = null; montar(); }
+    if (k !== clave) { if (clave !== null && navigator.vibrate) navigator.vibrate(60); clave = k; mio = null; dob = null; montar(); }
     if (e.fase === 'porra') return apuestas();
     const due = $('.duelo', main), a = e.actual, r = a.resultado && e.fase === 'resultado' ? a.resultado : null, faltan = e.jugadores.filter(j => j.activo && !j.votado), urge = e.fase === 'votando' && faltan.length === 1 && e.jugadores.filter(j => j.activo).length > 1;
     iconosJug($('.jugadores', due), e, 'votado', urge);
     mio = a.miVoto; marcar();
+    const nd = a.dobles || 0, chip = $('.hay-doble', due), bd = $('[data-doble]', due), aqui = a.miDoble === 'aqui';
+    if (dob !== null && nd > dob) fxDoble(aqui); // en el móvil solo suena el de quien lo ha gastado
+    dob = nd; chip.hidden = !nd; if (nd) chip.textContent = fraseDobles(nd);
+    bd.hidden = !(aqui || (a.miDoble === 'libre' && e.fase === 'votando')); bd.dataset.e = a.miDoble;
+    pon(bd, aqui ? '<b>×2</b><span>Tu voto vale doble en este cruce</span>' : '<b>×2</b><span>Gastar mi voto doble</span>');
     due.dataset.fase = r ? 'fin' : e.fase === 'revelando' ? 'cuenta' : urge ? 'urge' : 'votando';
     $$('[data-votar]', due).forEach(b => { b.disabled = e.fase !== 'votando'; });
     $('[data-tiro]', due).hidden = !r || e.canciones[r.gana === 'a' ? a.b : a.a].de !== yo.id;
@@ -322,7 +351,7 @@ function vistaVotar(main, inicial) {
     if (r) {
       const [A, B] = marcos(e), C = { a: A, b: B }, p = r.gana === 'a' ? 'b' : 'a', de = e.canciones[C[p].id].de;
       due.dataset.gana = r.gana;
-      for (const l of ['a', 'b']) { $(`.${l} .num`, due).textContent = r.votos[l].length; pon($(`.${l} .votantes`, due), r.votos[l].map(u => `<span title="${h(jugadorDe(e, u).nombre)}">${avatar(jugadorDe(e, u))}</span>`).join('')); }
+      for (const l of ['a', 'b']) { $(`.${l} .num`, due).textContent = r.n[l]; pon($(`.${l} .votantes`, due), r.votos[l].map(u => caraVoto(e, r, u)).join('')); }
       const d = destino(e); pon($(`.${r.gana} .autor`, due), `<span>${r.moneda ? 'Pasa por la moneda' : d ? 'Pasa a ' + d : 'Gana la partida'}</span>`);
       if (de) pon($(`.${p} .autor`, due), `${avatar(jugadorDe(e, de))}<span>La puso <b>${h(jugadorDe(e, de).nombre)}</b></span>`);
       $$('.autor', due).forEach(x => { x.hidden = !x.innerHTML; });
@@ -353,7 +382,7 @@ function finalHTML(e) {
   const ranking = e.hayPorra ? [...e.jugadores].sort((a, b) => b.puntos - a.puntos) : [], mejor = ranking[0]?.puntos;
   const lejos = {}; for (const x of e.cruces) for (const s of [x.a, x.b]) if (s.t === 'cancion') { const u = e.canciones[s.c].de; lejos[u] = Math.max(lejos[u] ?? 0, x.ronda); }
   return `<div class="final"><section class="gan"><div class="gan-v">${lam(mini(c.video))}<button type="button" class="gordo" data-oir aria-label="Escuchar ${h(c.titulo)}">${I.play}</button></div>
-    <div class="gan-t"><p class="gan-k">La ganadora</p><h1>${h(c.titulo)}</h1><p class="sub">${h(c.origen)}</p><p class="gan-de" data-j="${j.id}">${avatar(j)}<span>La puso <b>${h(j.nombre)}</b></span></p><p class="sub">Ganó la final ${final.moneda ? `a cara o cruz, tras empatar a ${final.votos.a.length}` : `por ${Math.max(final.votos.a.length, final.votos.b.length)} a ${Math.min(final.votos.a.length, final.votos.b.length)}`}.</p><a class="btn pri" href="/kofufu/partida/${e.id}/cuadro">Ver el cuadro entero</a></div></section>
+    <div class="gan-t"><p class="gan-k">La ganadora</p><h1>${h(c.titulo)}</h1><p class="sub">${h(c.origen)}</p><p class="gan-de" data-j="${j.id}">${avatar(j)}<span>La puso <b>${h(j.nombre)}</b></span></p><p class="sub">Ganó la final ${final.moneda ? `a cara o cruz, tras empatar a ${final.n.a}` : `por ${Math.max(final.n.a, final.n.b)} a ${Math.min(final.n.a, final.n.b)}`}.</p><a class="btn pri" href="/kofufu/partida/${e.id}/cuadro">Ver el cuadro entero</a></div></section>
     <div class="tablas">${ranking.length ? `<section><h2>La porra</h2><ol class="tabla">${ranking.map(x => `<li data-j="${x.id}"${x.puntos === mejor && mejor ? ' class="uno"' : ''}>${avatar(x)}<b>${h(x.nombre)}</b><span>${cuantas(x.puntos, 'punto', 'puntos')}</span></li>`).join('')}</ol><p class="sub">Cada ronda acertada vale el doble que la anterior.</p></section>` : ''}
     <section><h2>Hasta dónde llegó cada uno</h2><ol class="tabla">${e.jugadores.filter(x => x.id in lejos).sort((a, b) => (b.id === c.de) - (a.id === c.de) || lejos[b.id] - lejos[a.id]).map(x => `<li data-j="${x.id}"${x.id === c.de ? ' class="uno"' : ''}>${avatar(x)}<b>${h(x.nombre)}</b><span>${x.id === c.de ? 'Ganó' : h(e.nombres[lejos[x.id]])}</span></li>`).join('')}</ol></section></div></div>`;
 }

@@ -139,6 +139,33 @@ test('ausentes, cierre a mano, repetir votación y reinicio', async () => {
   v = await admin.get(`/partidas/${p}`); assert.equal(v.actual.id, c); assert.equal(v.jugadores.filter(j => j.votado).length, 1, 'sigue donde estaba');
   await admin.post(`/partidas/${p}/cerrar`); await admin.post(`/partidas/${p}/revelado`); assert.equal((await admin.get(`/partidas/${p}`)).actual.resultado.gana, 'b');
 });
+test('voto doble: uno por jugador, secreto hasta el recuento y decide el cruce', async () => {
+  const p = (await admin.post('/partidas', { titulo: 'Doble', etiqueta: 'Anime' })).id, { codigo } = await admin.get(`/partidas/${p}/invitacion`);
+  for (const k of [1, 2]) await J[k].post(`/invitacion/${codigo}/aceptar`);
+  for (let i = 0; i < 4; i++) await J[i % 3].post(`/partidas/${p}/canciones`, { video: vid(200 + i), titulo: NOMBRES[i], origen: 'Saga ' + 'ABCD'[i] });
+  await admin.post(`/partidas/${p}/empezar`); let v = await J[1].get(`/partidas/${p}`); const c = v.actual.id, u1 = (await J[1].get('/yo')).yo.id;
+  assert.deepEqual([v.actual.dobles, v.actual.miDoble], [0, 'libre']);
+  await J[1].post(`/partidas/${p}/doble`, { cruce: c });
+  assert.equal((await J[1].mal(`/partidas/${p}/doble`, { cruce: c })).e, 409, 'solo uno');
+  v = await J[2].get(`/partidas/${p}`); assert.deepEqual([v.actual.dobles, v.actual.miDoble], [1, 'libre'], 'los demás solo saben que hay uno');
+  assert.ok(!JSON.stringify(v).includes('"aqui"') && v.actual.resultado === undefined);
+  assert.equal((await J[1].get(`/partidas/${p}`)).actual.miDoble, 'aqui');
+  await J[1].post(`/partidas/${p}/votar`, { cruce: c, lado: 'b' }); await admin.post(`/partidas/${p}/votar`, { cruce: c, lado: 'a' }); await J[2].post(`/partidas/${p}/votar`, { cruce: c, lado: 'a' });
+  await admin.post(`/partidas/${p}/revelado`); v = await J[2].get(`/partidas/${p}`); let r = v.actual.resultado;
+  assert.deepEqual([r.n, r.dobles, !!r.moneda], [{ a: 2, b: 2 }, [u1], true], 'dos contra uno doble: empate y moneda');
+  // al repetir se devuelve; si dobla y no vota, también
+  await admin.post(`/partidas/${p}/repetir`); assert.equal((await J[1].get(`/partidas/${p}`)).actual.miDoble, 'libre');
+  await J[1].post(`/partidas/${p}/doble`, { cruce: c }); await admin.post(`/partidas/${p}/votar`, { cruce: c, lado: 'a' });
+  await admin.post(`/partidas/${p}/cerrar`); await admin.post(`/partidas/${p}/revelado`); await admin.post(`/partidas/${p}/siguiente`);
+  v = await J[1].get(`/partidas/${p}`); assert.deepEqual([v.actual.dobles, v.actual.miDoble], [0, 'libre']); const c2 = v.actual.id;
+  await J[1].post(`/partidas/${p}/votar`, { cruce: c2, lado: 'b' }); await J[1].post(`/partidas/${p}/doble`, { cruce: c2 });
+  await admin.post(`/partidas/${p}/votar`, { cruce: c2, lado: 'a' }); await J[2].post(`/partidas/${p}/votar`, { cruce: c2, lado: 'b' });
+  await admin.post(`/partidas/${p}/revelado`); await admin.post(`/partidas/${p}/siguiente`);
+  v = await J[1].get(`/partidas/${p}`); if (v.fase === 'porra') { await admin.post(`/partidas/${p}/siguiente`); v = await J[1].get(`/partidas/${p}`); }
+  r = v.cruces.find(x => x.id === c2);
+  assert.deepEqual([r.gana, r.n, r.moneda], ['b', { a: 1, b: 3 }, null]); assert.equal(v.actual.miDoble, 'gastado');
+  assert.equal((await J[1].mal(`/partidas/${p}/doble`, { cruce: v.actual.id })).e, 409, 'ya gastado');
+});
 test('tiempo real: cada uno recibe su propia vista', async () => {
   const r = await fetch(`${B}/api/partidas/${id}/eventos`, { headers: { cookie: J[1].galleta } }), l = r.body.getReader(); let t = '';
   while (!/data: .*\n\n/.test(t)) t += new TextDecoder().decode((await l.read()).value);

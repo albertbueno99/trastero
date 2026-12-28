@@ -33,6 +33,7 @@ export function abrir(dir) {
     CREATE TABLE IF NOT EXISTS cruces (id INTEGER PRIMARY KEY, partida INTEGER NOT NULL REFERENCES partidas ON DELETE CASCADE, ronda INTEGER NOT NULL, pos INTEGER NOT NULL, a INTEGER, b INTEGER, gana INTEGER, moneda INTEGER, directa INTEGER NOT NULL DEFAULT 0, UNIQUE (partida, ronda, pos));
     CREATE TABLE IF NOT EXISTS votos (cruce INTEGER NOT NULL REFERENCES cruces ON DELETE CASCADE, usuario INTEGER NOT NULL REFERENCES usuarios ON DELETE CASCADE, lado TEXT NOT NULL, PRIMARY KEY (cruce, usuario));
     CREATE TABLE IF NOT EXISTS pokemon_tablas (usuario INTEGER PRIMARY KEY REFERENCES usuarios ON DELETE CASCADE, datos TEXT NOT NULL, cambiada INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS dobles (partida INTEGER NOT NULL REFERENCES partidas ON DELETE CASCADE, usuario INTEGER NOT NULL REFERENCES usuarios ON DELETE CASCADE, cruce INTEGER NOT NULL REFERENCES cruces ON DELETE CASCADE, PRIMARY KEY (partida, usuario));
     CREATE TABLE IF NOT EXISTS porras (cruce INTEGER NOT NULL REFERENCES cruces ON DELETE CASCADE, usuario INTEGER NOT NULL REFERENCES usuarios ON DELETE CASCADE, lado TEXT NOT NULL, PRIMARY KEY (cruce, usuario));
   `);
   // bolsa: 0 es de la lista, 1 está en la bolsa de reserva, 2 salió de la bolsa para llenar el cuadro

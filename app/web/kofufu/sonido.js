@@ -71,6 +71,8 @@
     empate: function () { if (!listo()) return; tono(196, .3, .5, { tipo: 'sawtooth', a: 185 }); tono(277, .24, .5, { tipo: 'sawtooth', a: 262 }); soplo(300, .5, .25, { tipo: 'lowpass' }); },
     lanzar: function () { if (!listo()) return; metal(.2, 1.1, 2350); soplo(1800, .1, 1.1, { a: 500, sube: .25 }); },
     golpe: function (f) { if (!listo()) return; var v = Math.min(1, Math.pow(f / 14, .6)); metal(.22 * v, .12 + .5 * v, 1900 + Math.random() * 260); if (v > .25) { tono(120, .6 * v, .14, { a: 52 }); soplo(700, .5 * v, .05, { tipo: 'lowpass' }); } },
+    // voto doble: carga, trueno y dos golpes de metal, el segundo más agudo
+    doble: function () { if (!listo()) return; soplo(300, .35, .5, { a: 4200, sube: .35 }); tono(110, .28, .5, { a: 880, tipo: 'sawtooth', sube: .35 }); soplo(900, .95, .9, { tipo: 'lowpass', a: 60, en: .5 }); tono(98, .8, .7, { a: 30, en: .5 }); [0, .24].forEach(function (d, k) { [392, 587, 784, 1175].forEach(function (f) { tono(f * (k ? 1.335 : 1), .13, .7, { tipo: 'sawtooth', en: .52 + d, sube: .01 }); }); campana(.52 + d); }); soplo(1400, .12, 1.4, { sube: .3, q: .4, en: .9 }); },
     gana: function () { if (!listo()) return; campana(0); campana(.2); campana(.4); [392, 494, 587, 784].forEach(function (n, i) { tono(n, .13, .5, { tipo: 'sawtooth', en: .1 + i * .09, sube: .01 }); }); soplo(1400, .13, 1.6, { sube: .35, q: .4, en: .25 }); },
     emote: function (que) { if (E[que] && listo()) E[que](); }
   };

@@ -356,6 +356,7 @@ ruta('POST', '/partidas/:n/canciones/:nc/enlace', 3, async (x, id, c) => {
 /* juego */
 ruta('POST', '/partidas/:n/empezar', 3, (x, id) => { juego.empezar(id); return {}; });
 ruta('POST', '/partidas/:n/votar', 2, (x, id) => { juego.votar(id, x.yo.id, +x.d.cruce, lado(x.d.lado)); return {}; });
+ruta('POST', '/partidas/:n/doble', 2, (x, id) => { juego.doblar(id, x.yo.id, +x.d.cruce); return {}; });
 ruta('POST', '/partidas/:n/cerrar', 3, (x, id) => { juego.cerrar(id); return {}; });
 ruta('POST', '/partidas/:n/revelado', 3, (x, id) => { juego.revelado(id); return {}; });
 ruta('POST', '/partidas/:n/siguiente', 3, (x, id) => { juego.siguiente(id); return {}; });

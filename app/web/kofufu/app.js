@@ -270,7 +270,7 @@ function vistaCuadro(main, inicial) {
     : `<div class="hueco" data-s="${est}">${lam(imagenDe(e.canciones[s.c]))}<span class="tit">${h(e.canciones[s.c].titulo)}</span>${votos != null ? `<b class="vt">${votos}</b>` : ''}</div>`;
   function cruce(c) {
     if (c.directa) return `<div class="cruce directa">${hueco(c.a, 'listo')}${c.a.t === 'cancion' ? '<i class="cc">Directa</i>' : hueco(c.b)}</div>`;
-    if (c.gana) return `<button type="button" class="cruce" data-e="hecho" data-cruce="${c.id}">${hueco(c.a, c.gana === 'a' ? 'gana' : 'cae', c.votos.a.length)}${hueco(c.b, c.gana === 'b' ? 'gana' : 'cae', c.votos.b.length)}${c.moneda ? '<i class="cc">Moneda</i>' : ''}</button>`;
+    if (c.gana) return `<button type="button" class="cruce" data-e="hecho" data-cruce="${c.id}">${hueco(c.a, c.gana === 'a' ? 'gana' : 'cae', c.n.a)}${hueco(c.b, c.gana === 'b' ? 'gana' : 'cae', c.n.b)}${c.moneda ? '<i class="cc">Moneda</i>' : ''}</button>`;
     const ya = e.actual?.id === c.id;
     return `<div class="cruce"${ya ? ' data-e="ahora"' : ''}>${hueco(c.a, ya ? 'ahora' : 'listo')}${hueco(c.b, ya ? 'ahora' : 'listo')}${ya ? '<i class="cc">Ahora</i>' : ''}</div>`;
   }
@@ -284,7 +284,7 @@ function vistaCuadro(main, inicial) {
     if (r) saltar(+r.dataset.ronda, true); if (c) detalle(e.cruces.find(x => x.id === +c.dataset.cruce));
   });
   function detalle(c) {
-    const un = l => { const k = e.canciones[c[l].c]; return `<section class="det ${l}"${c.gana === l ? ' data-gana' : ''}><a href="https://www.youtube.com/watch?v=${k.video}" target="_blank" rel="noopener" aria-label="Abrir ${h(k.titulo)} en YouTube">${lam(imagenDe(k))}</a><div><h3>${h(k.titulo)}</h3><p>${h(k.origen)}${k.de ? `. La puso ${h(jugadorDe(e, k.de).nombre)}` : ''}</p><p class="det-v"><b>${c.votos[l].length}</b>${c.votos[l].map(u => `<span title="${h(jugadorDe(e, u).nombre)}">${avatar(jugadorDe(e, u))}</span>`).join('')}<span class="sub">${h(lista(c.votos[l].map(u => jugadorDe(e, u).nombre)))}</span></p></div></section>`; };
+    const un = l => { const k = e.canciones[c[l].c]; return `<section class="det ${l}"${c.gana === l ? ' data-gana' : ''}><a href="https://www.youtube.com/watch?v=${k.video}" target="_blank" rel="noopener" aria-label="Abrir ${h(k.titulo)} en YouTube">${lam(imagenDe(k))}</a><div><h3>${h(k.titulo)}</h3><p>${h(k.origen)}${k.de ? `. La puso ${h(jugadorDe(e, k.de).nombre)}` : ''}</p><p class="det-v"><b>${c.n[l]}</b>${c.votos[l].map(u => caraVoto(e, c, u)).join('')}<span class="sub">${h(lista(c.votos[l].map(u => jugadorDe(e, u).nombre + (c.dobles.includes(u) ? ' (voto doble)' : ''))))}</span></p></div></section>`; };
     dialogo(e.nombres[c.ronda], un('a') + un('b') + (c.moneda ? '<p class="sub">Empataron y decidió la moneda.</p>' : ''));
   }
   function actualizar(n) {
