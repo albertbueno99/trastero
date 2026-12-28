@@ -28,7 +28,7 @@ export default function ({ ruta, bd, emitir, conectados, usuario, Fallo }) {
     bd.haz('INSERT INTO sala VALUES (1, ?) ON CONFLICT DO UPDATE SET datos = excluded.datos', JSON.stringify({ ...s, puntos: [...s.puntos], hechas: [...s.hechas], fallado: [...s.fallado] }));
     emitir({ version }); return { ok: true };
   };
-  const manda = yo => { if (s.presentador !== yo.id) throw new Fallo(403, 'Eso solo lo hace quien presenta.'); };
+  const manda = yo => { if (s.presentador !== yo.id) throw new Fallo(403, 'Eso solo lo hace el host.'); };
   const enFase = (...f) => { if (!f.includes(s.fase)) throw new Fallo(409, 'Ahora no toca eso.'); };
   const signo = n => (n < 0 ? '−' : '+') + Math.abs(n);
   /** Todo cambio de puntos pasa por aquí, para que se pueda deshacer. cambios: [[id, cuánto], ...] */
@@ -54,13 +54,13 @@ export default function ({ ruta, bd, emitir, conectados, usuario, Fallo }) {
 
   ruta('POST', '/presentar', 1, ({ yo }) => {
     // si quien presenta se ha ido, otro puede coger el relevo sin perder los puntos
-    if (s.presentador && s.presentador !== yo.id && conectados().includes(s.presentador)) throw new Fallo(409, 'Ya hay alguien presentando.');
+    if (s.presentador && s.presentador !== yo.id && conectados().includes(s.presentador)) throw new Fallo(409, 'Ya hay un host.');
     s.presentador = yo.id; s.puntos.delete(yo.id);
     if (s.turno === yo.id) { s.turno = null; s.fase = 'abierta'; }
     return cambio();
   });
   ruta('POST', '/unirse', 1, ({ yo }) => {
-    if (s.presentador === yo.id) throw new Fallo(409, 'Estás presentando.');
+    if (s.presentador === yo.id) throw new Fallo(409, 'Eres el host.');
     if (!s.puntos.has(yo.id)) s.puntos.set(yo.id, 0);
     return cambio();
   });

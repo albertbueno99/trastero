@@ -24,7 +24,7 @@ function pintarLista(todos) {
   const fila = c => `<li><div><b>${h(c.nombre)}</b><small>${c.llenas} de ${cuantas(c.casillas, 'casilla', 'casillas')}${c.mio ? c.compartido ? ' · compartido' : '' : c.autor ? ' · de ' + h(c.autor) : ''}</small></div>
     ${c.mio ? `<a class="btn sec" href="#concurso-${c.id}">Editar</a>` : ''}<button type="button" class="sec" data-e="duplicar" data-id="${c.id}">Duplicar</button>${c.mio ? `<button type="button" class="leve" data-e="borrar" data-id="${c.id}" data-nombre="${h(c.nombre)}">Borrar</button>` : ''}</li>`;
   $('#editor').innerHTML = `<div class="barra"><a class="enlace" href="#">${Dib.atras}Volver al juego</a><button type="button" data-e="crear">Crear concurso</button></div>
-    <h1>Mis concursos</h1>${mios.length ? `<ul class="lista">${mios.map(fila).join('')}</ul>` : '<p class="nota">Todavía no tienes ninguno. Crea uno desde cero o duplica el de ejemplo y cámbialo.</p>'}
+    <h1>Mis concursos</h1>${mios.length ? `<ul class="lista">${mios.map(fila).join('')}</ul>` : '<p class="nota">Ninguno todavía</p>'}
     <h2>De otros</h2><ul class="lista">${otros.map(fila).join('')}</ul>`;
 }
 
@@ -36,12 +36,11 @@ function pintarCeldas() {
 function pintarConcurso() {
   const cs = ed.categorias, filas = cs[0].casillas.length;
   const paso = (que, n, texto) => `<div class="paso"><span>${texto}</span><div class="cuenta"><button type="button" class="sec" data-e="tamano" data-que="${que}" data-mas="-1" aria-label="Quitar: ${texto}"${n <= 1 ? ' disabled' : ''}>${Dib.menos}</button><b>${n}</b><button type="button" class="sec" data-e="tamano" data-que="${que}" data-mas="1" aria-label="Añadir: ${texto}"${n >= LADO ? ' disabled' : ''}>${Dib.mas}</button></div></div>`;
-  $('#editor').innerHTML = `<div class="barra"><a class="enlace" href="#concursos">${Dib.atras}Mis concursos</a><span class="nota" id="guardado" role="status">Se guarda solo</span></div>
+  $('#editor').innerHTML = `<div class="barra"><a class="enlace" href="#concursos">${Dib.atras}Mis concursos</a><span class="nota" id="guardado" role="status"></span></div>
     <input class="nombre" data-g="nombre" maxlength="60" value="${h(ed.nombre)}" aria-label="Nombre del concurso">
     <div class="opciones"><label class="marca-op"><input type="checkbox" data-g="restar"${ed.restar ? ' checked' : ''}>Fallar resta puntos</label>
-      <label class="marca-op"><input type="checkbox" data-g="compartido"${ed.compartido ? ' checked' : ''}>Compartir para que otros lo presenten o copien</label>
+      <label class="marca-op"><input type="checkbox" data-g="compartido"${ed.compartido ? ' checked' : ''}>Compartir con todos</label>
       ${paso('categorias', cs.length, 'Categorías')}${paso('filas', filas, 'Filas')}</div>
-    <p class="nota">Toca una casilla para escribir su pista. Las vacías no se juegan.</p>
     <div class="desliza"><div class="rejilla" style="--n:${cs.length}"><small>Puntos</small>${cs.map((c, i) => `<input data-g="categoria" data-c="${i}" maxlength="40" placeholder="Categoría ${i + 1}" value="${h(c.nombre)}" aria-label="Nombre de la categoría ${i + 1}">`).join('')}
       ${cs[0].casillas.map((x, f) => `<input type="number" inputmode="numeric" min="0" max="100000" data-g="fila" data-f="${f}" value="${x.valor}" aria-label="Puntos de la fila ${f + 1}">${cs.map((_, c) => `<button type="button" class="cel" data-e="casilla" data-c="${c}" data-f="${f}"></button>`).join('')}`).join('')}</div></div>`;
   pintarCeldas();
@@ -85,10 +84,10 @@ async function subirImagen(concurso, archivo, avance) {
 function abrirCasilla(c, f, borrador) {
   const concurso = ed, antes = ed.categorias[c].casillas[f], b = borrador || { ...antes };
   const d = dialogo(`${ed.categorias[c].nombre || 'Categoría ' + (c + 1)} · ${b.valor}`, `<form>
-      <label>Pista<textarea name="texto" maxlength="400" placeholder="Lo que se lee en pantalla">${h(b.texto)}</textarea></label>
+      <label>Pista<textarea name="texto" maxlength="400">${h(b.texto)}</textarea></label>
       <div class="subida"></div>
       <div class="fila-b"><button type="button" class="sec" data-imagen>Elegir imagen</button><button type="button" class="leve" data-quitar>Quitar imagen</button><input type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden></div>
-      <label>Respuesta<input name="respuesta" maxlength="150" autocomplete="off" value="${h(b.respuesta)}" placeholder="Solo la ve quien presenta, hasta resolver"></label>
+      <label>Respuesta<input name="respuesta" maxlength="150" autocomplete="off" value="${h(b.respuesta)}"></label>
       <label>Puntos<input name="valor" type="number" inputmode="numeric" min="0" max="100000" step="1" required value="${b.valor}"></label>
       <div class="dia-b"><button type="button" class="sec" data-siguiente>Siguiente casilla</button><button type="submit">Listo</button></div></form>`);
   d.classList.add('ancha');
@@ -126,7 +125,7 @@ $('#editor').addEventListener('click', async ev => {
   const { e: que, id } = b.dataset; b._ocupado = true;
   try {
     if (que === 'crear') location.hash = 'concurso-' + (await enviar(`/${JUEGO}/concursos`, { nombre: 'Mi concurso' })).id;
-    else if (que === 'duplicar') { location.hash = 'concurso-' + (await deConcurso(id, '/duplicar')).id; avisar('Ya tienes tu copia: cámbiala como quieras.'); }
+    else if (que === 'duplicar') { location.hash = 'concurso-' + (await deConcurso(id, '/duplicar')).id; avisar('Concurso duplicado'); }
     else if (que === 'borrar') { if (await confirmar('Borrar concurso', `«${b.dataset.nombre}» se borrará con todas sus pistas e imágenes. No se puede recuperar.`, 'Borrar')) { await deConcurso(id, '/borrar'); verEditor(); } }
     else if (que === 'tamano') await cambiarTamano(b.dataset.que, +b.dataset.mas);
     else if (que === 'casilla') abrirCasilla(+b.dataset.c, +b.dataset.f);

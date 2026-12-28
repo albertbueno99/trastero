@@ -73,7 +73,7 @@ main { flex: 1; width: 100%; max-width: 1144px; margin: 0 auto; padding: 4px 12p
 /* barra de acciones */
 #mando { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; } #mando:empty { display: none; }
 .dice { flex: 1 1 240px; min-width: 0; font-size: 18px; } .dice :is(b, small) { display: block; } .dice b { overflow-wrap: anywhere; } .acciones { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
-#mando.entrada { order: -1; padding: 16px 18px; border-radius: 10px; background: var(--papel); }
+#mando.entrada { order: -1; }
 #mando:has(.pulsador) { flex-direction: column; justify-content: center; }
 #mando .pulsador { width: min(64vw, 236px); height: min(64vw, 236px); margin-bottom: 10px; padding: 20px; border-radius: 50%; background: var(--pulsa); color: #fff; font: 700 38px/1.05 var(--cifras); box-shadow: 0 10px 0 var(--pulsa-s); touch-action: manipulation; user-select: none; -webkit-user-select: none; transition: none; }
 #mando .pulsador:enabled:active { translate: 0 8px; box-shadow: 0 2px 0 var(--pulsa-s); }
