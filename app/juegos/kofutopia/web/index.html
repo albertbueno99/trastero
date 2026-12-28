@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#121826">
+<title>Kofutopia</title>
+<link rel="icon" href="/iconos/192.png?v={{v}}">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="stylesheet" href="/kofutopia/juego.css?v={{v}}">
+</head>
+<body>
+<main id="pant" class="pant"></main>
+<section id="juego" hidden>
+  <header class="barra">
+    <a href="/kofutopia" data-ir="/kofutopia" class="atras" aria-label="Volver a las partidas">←</a>
+    <div class="donde"><b id="b-nombre"></b><span id="b-ronda"></span></div>
+    <div class="cifras"><span id="b-oro" title="Oro"></span><span id="b-puntos" title="Puntos"></span></div>
+  </header>
+  <div class="tablero">
+    <canvas id="lienzo" aria-label="Mapa de la partida"></canvas>
+    <div id="cartel" class="cartel" role="status"></div>
+    <div id="ficha" class="ficha" hidden></div>
+  </div>
+  <footer class="pie">
+    <button type="button" class="bt" data-do="tecnicas"><span aria-hidden="true">📜</span>Técnicas</button>
+    <button type="button" class="bt" data-do="gente"><span aria-hidden="true">🏆</span>Jugadores</button>
+    <button type="button" class="bt" id="sig" data-do="siguiente"><span aria-hidden="true">➜</span><span id="sig-t">Siguiente</span></button>
+    <button type="button" class="bt pri" id="fin" data-do="fin">Terminar turno</button>
+  </footer>
+</section>
+<div id="toast" role="status"></div>
+<script src="/comun.js?v={{v}}"></script>
+<script src="/kofutopia/juego.js?v={{v}}" data-v="{{v}}"></script>
+</body>
+</html>

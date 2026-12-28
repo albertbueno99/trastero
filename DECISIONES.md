@@ -66,6 +66,15 @@ La temática cambia en cada partida: el diseño no puede ser solo de videojuegos
   los mismos permisos que el sitio («la base de datos no tiene nada importante»). Entran
   por petición de cambios en el repositorio, las acepta el dueño y el servidor se actualiza
   solo (`despliegue/actualizar.sh`). La guía para ellos es `JUEGOS.md`.
+- **Kofutopia:** estrategia por turnos en mapa de casillas, del género de Polytopia pero
+  propia (tribus, técnicas, tropas, números y dibujo inventados; no es una copia). Va como
+  juego añadido en `app/juegos/kofutopia/`. Pedido: turnos a ratos (cada uno juega cuando
+  puede), tribus de fantasía, todo el alcance de una vez (mar, caminos, 19 técnicas, 9
+  tropas), máquinas sencillas, pensado para móvil y con aviso al móvil cuando toca.
+  Las reglas (`web/reglas.js`) las comparten servidor y página; el servidor manda y cada
+  jugador recibe solo lo que ha descubierto. Los avisos son Web Push sin contenido: el
+  móvil pregunta al servidor en qué partida toca. En iPhone exigen añadir la web a la
+  pantalla de inicio.
 
 Diseño elegido: **Cartel**, paleta **Uva**. La web está en `app/web/`.
 `disenos/` es la maqueta con las ocho paletas; los otros nueve diseños están en
