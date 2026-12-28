@@ -1,0 +1,36 @@
+:root { --fondo: #070b2e; --casilla: #1b2a9c; --oro: #ffd35c; --texto: #f3f5ff; --suave: #aab3e8; --bien: #3ddc97; --mal: #ff6b6b; }
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100dvh; display: flex; flex-direction: column; font: 17px/1.45 system-ui, sans-serif; background: var(--fondo); color: var(--texto); }
+header { display: flex; align-items: center; gap: 14px; padding: 10px 16px; }
+header a { color: var(--suave); } #quien { margin-left: auto; color: var(--suave); }
+main { flex: 1; width: 100%; max-width: 1200px; margin: 0 auto; padding: 8px 12px 24px; display: flex; flex-direction: column; gap: 16px; }
+button { font: inherit; font-weight: 700; min-height: 48px; padding: 0 22px; border: 0; border-radius: 10px; background: var(--oro); color: #241a00; cursor: pointer; }
+button:disabled { cursor: default; opacity: .5; }
+button:focus-visible, a:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+button.sec { background: #28336f; color: var(--texto); } button.bien { background: var(--bien); color: #03291a; } button.mal { background: var(--mal); color: #3a0505; }
+
+.tablero { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.tablero > * { display: grid; place-items: center; text-align: center; background: var(--casilla); border-radius: 6px; min-width: 0; }
+.tablero .cat { min-height: 56px; padding: 6px 2px; font-weight: 700; font-size: clamp(11px, 2.6vw, 24px); }
+.tablero button { width: 100%; padding: 0; height: clamp(64px, 14vh, 130px); color: var(--oro); font-size: clamp(24px, 5vw, 54px); font-weight: 800; }
+.tablero button:disabled { opacity: 1; } .tablero button.hecha { background: #101747; color: transparent; }
+.tablero button:enabled:hover { background: #2a3cc7; }
+
+.pista { background: var(--casilla); border-radius: 10px; min-height: 42vh; padding: 24px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; text-align: center; }
+.pista p { margin: 0; } .pista .de { color: var(--oro); font-weight: 700; }
+.pista .txt { font-size: clamp(24px, 4.6vw, 54px); line-height: 1.2; font-weight: 700; text-wrap: balance; }
+.pista .res { font-size: clamp(22px, 4vw, 44px); color: var(--oro); font-weight: 800; } .pista .estado { font-size: 1.15em; }
+
+#mando { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; align-items: center; text-align: center; }
+#mando:empty { display: none; } #mando p { flex-basis: 100%; margin: 0; } #mando a { color: var(--suave); }
+#mando .pulsador { width: min(70vw, 260px); height: min(70vw, 260px); border-radius: 50%; font-size: 30px; background: var(--mal); color: #3a0505; touch-action: manipulation; user-select: none; }
+#mando .pulsador:disabled { background: #28336f; color: var(--suave); opacity: 1; font-size: 20px; } #mando .pulsador:active:enabled { transform: scale(.96); }
+#mando .pulsador.mio { background: var(--bien); color: #03291a; }
+
+#marcador { list-style: none; margin: auto 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+#marcador li { display: flex; align-items: center; gap: 10px; padding: 8px 14px; border-radius: 10px; background: #131b54; border: 2px solid transparent; overflow-wrap: anywhere; }
+#marcador .turno { border-color: var(--oro); } #marcador .fallado, #marcador .fuera { opacity: .55; }
+#marcador b { font-size: 1.3em; font-variant-numeric: tabular-nums; } #marcador .neg { color: var(--mal); }
+.av { width: 36px; height: 36px; border-radius: 50%; }
+#toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); margin: 0; padding: 12px 18px; border-radius: 10px; background: #fff; color: #111; opacity: 0; pointer-events: none; transition: opacity .2s; }
+#toast.ver { opacity: 1; }
