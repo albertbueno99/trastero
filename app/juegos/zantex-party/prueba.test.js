@@ -44,6 +44,22 @@ test('compartir y duplicar', () => {
   haz(2, `/concurso/${copia}/borrar`); falla(404, () => ve(2, `/imagen/${x.imagen}`)); assert.ok(ve(1, `/imagen/${img}`));
   assert.ok(haz(2, '/concurso/0/duplicar').id, 'el de ejemplo también');
 });
+test('los concursos de serie están completos, se copian con sus dibujos y no se adelantan', () => {
+  const fichas = ve(2, '/concursos').concursos.filter(c => !c.autor && c.id); assert.equal(fichas.length, 4);
+  for (const f of fichas) {
+    assert.equal(f.llenas, f.casillas); falla(404, () => ve(2, `/concurso/${f.id}`)); falla(404, () => haz(2, `/concurso/${f.id}/borrar`));
+    const copia = haz(2, `/concurso/${f.id}/duplicar`).id, { pruebas } = ve(2, `/concurso/${copia}`), casillas = pruebas[0].categorias.flatMap(c => c.casillas);
+    assert.equal(casillas.length, 25); assert.ok(pruebas[0].categorias.every(c => c.nombre.length <= 40));
+    for (const x of pruebas.flatMap(p => p.tipo === 'tablero' ? casillas : [p, ...p.laminas])) {
+      assert.ok(x.texto.length <= 400 && (x.respuesta || '').length <= 150); if ('respuesta' in x && x.modo !== 'libre') assert.ok(x.respuesta);
+      if (x.video) assert.ok(/^[\w-]{11}$/.test(x.video.id) && x.video.a > x.video.de);
+    }
+    const fotos = casillas.filter(x => x.imagen); assert.equal(fotos.length, 5);
+    for (const x of fotos) { const i = ve(2, `/imagen/${x.imagen}`); assert.match(Buffer.from(i.datos, 'base64').toString(), /^<svg [\s\S]*<\/svg>\s*$/); }
+    haz(2, `/concurso/${copia}/borrar`);
+  }
+  falla(404, () => ve(2, `/imagen/${1e9 + 1}`));
+});
 test('partida: elegir concurso, casillas vacías, imagen en pantalla y secreto', () => {
   haz(1, '/presentar'); haz(2, '/unirse'); haz(3, '/unirse'); falla(409, () => haz(1, '/elegir', { n: 0 })); falla(403, () => haz(2, '/preparar', { concurso: id }));
   falla(409, () => haz(1, '/preparar', { concurso: haz(1, '/concursos', {}).id })); haz(1, '/preparar', { concurso: id });

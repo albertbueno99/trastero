@@ -7,6 +7,9 @@
    Una casilla de un tablero puede esconder un comodín (COMODINES), que nadie ve hasta que se abre.
    Se guarda por piezas (una casilla, una categoría...) porque el sitio no deja mandar más de 20 KB de una vez;
    por lo mismo, las imágenes llegan en trozos de texto en base64. */
+import { readFileSync } from 'node:fs';
+import { EJEMPLOS } from './ejemplos.js';
+
 const MAX = { lado: 8, texto: 400, respuesta: 150, categoria: 40, nombre: 60, valor: 100000, concursos: 50, pruebas: 12, laminas: 20, trozo: 19000, imagen: 2.8e6, porPersona: 60e6 };
 const TIPOS = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
 const HORA = 36e5;
@@ -39,6 +42,14 @@ const todas = datos => datos.pruebas.flatMap(pistas);
 const conImagen = pruebas => pruebas.flatMap(pistas).flatMap(x => [x, ...(x.laminas || [])]).filter(x => x.imagen);
 export const imagenesDe = pruebas => conImagen(pruebas).map(x => x.imagen);
 
+/* Los concursos que vienen con el juego. Sus dibujos se sirven como las imágenes subidas, para que tampoco se puedan adelantar;
+   sus números empiezan en mil millones para no chocar con los de la base de datos. */
+const DIBUJOS = new Map(), dibujo = nombre => { const id = 1e9 + DIBUJOS.size + 1; DIBUJOS.set(id, { tipo: 'image/svg+xml', datos: readFileSync(new URL(`./dibujos/${nombre}.svg`, import.meta.url)).toString('base64') }); return id; };
+const DE_SERIE = new Map([...EJEMPLOS.map(({ id, nombre, pruebas }) => {
+  for (const x of conImagen(pruebas)) x.imagen = dibujo(x.imagen);
+  return { id, autor: null, nombre, compartido: 1, datos: { restar: true, pruebas: pruebas.map(completar) } };
+}), EJEMPLO].map(c => [c.id, c]));
+
 /** enUso(): las imágenes de la partida en marcha, que no se pueden borrar. seVe(yo, id): si esa persona puede ver ahora esa imagen. */
 export function abrirConcursos({ ruta, bd, usuario, Fallo, enUso, seVe }) {
   bd.crear(`
@@ -47,7 +58,7 @@ export function abrirConcursos({ ruta, bd, usuario, Fallo, enUso, seVe }) {
     CREATE TABLE IF NOT EXISTS trozos (imagen INTEGER NOT NULL, i INTEGER NOT NULL, datos TEXT NOT NULL, PRIMARY KEY (imagen, i));
   `);
   const abierto = c => { if (!c) return c; const datos = JSON.parse(c.datos); datos.pruebas.forEach(completar); return { ...c, datos }; };
-  const busca = id => id === 0 ? EJEMPLO : abierto(bd.uno('SELECT * FROM concursos WHERE id = ?', id));
+  const busca = id => DE_SERIE.get(id) || abierto(bd.uno('SELECT * FROM concursos WHERE id = ?', id));
   const mio = (yo, id) => { const c = busca(id); if (!c || c.autor !== yo.id) throw new Fallo(404, 'Ese concurso no existe o no es tuyo.'); return c; };
   const visible = (yo, id) => { const c = busca(id); if (!c || !(c.compartido || c.autor === yo.id)) throw new Fallo(404, 'Ese concurso no existe o no está compartido.'); return c; };
   const texto = (v, n) => String(v ?? '').replace(/[\u0000-\u0009\u000b-\u001f]/g, '').trim().slice(0, n);
@@ -70,7 +81,7 @@ export function abrirConcursos({ ruta, bd, usuario, Fallo, enUso, seVe }) {
 
   ruta('GET', '/concursos', 1, ({ yo }) => {
     const ficha = c => { const t = todas(c.datos); return { id: c.id, nombre: c.nombre, compartido: !!c.compartido, mio: c.autor === yo.id, autor: c.autor ? usuario(c.autor)?.nombre || 'Alguien' : null, pruebas: c.datos.pruebas.length, casillas: t.length, llenas: t.filter(llena).length }; };
-    return { concursos: [...bd.todos('SELECT * FROM concursos WHERE autor = ? OR compartido = 1 ORDER BY autor = ? DESC, cambiado DESC', yo.id, yo.id).map(abierto), EJEMPLO].map(ficha) };
+    return { concursos: [...bd.todos('SELECT * FROM concursos WHERE autor = ? OR compartido = 1 ORDER BY autor = ? DESC, cambiado DESC', yo.id, yo.id).map(abierto), ...DE_SERIE.values()].map(ficha) };
   });
   ruta('POST', '/concursos', 1, ({ yo, d }) => {
     return { id: crea(yo, texto(d.nombre, MAX.nombre) || 'Concurso sin nombre', { restar: true, pruebas: [prueba('tablero', 1)] }) };
@@ -79,10 +90,11 @@ export function abrirConcursos({ ruta, bd, usuario, Fallo, enUso, seVe }) {
   ruta('POST', '/concurso/:n/duplicar', 1, ({ yo }, id) => bd.junto(() => {
     const c = visible(yo, id), datos = structuredClone(c.datos), nuevo = crea(yo, texto('Copia de ' + c.nombre, MAX.nombre), datos);
     for (const x of conImagen(datos.pruebas)) {
-      const i = bd.uno('SELECT * FROM imagenes WHERE id = ?', x.imagen); if (!i) { x.imagen = null; continue; }
+      const s = DIBUJOS.get(x.imagen), i = s ? { tipo: s.tipo, tam: s.datos.length, trozos: Math.ceil(s.datos.length / MAX.trozo) } : bd.uno('SELECT * FROM imagenes WHERE id = ?', x.imagen); if (!i) { x.imagen = null; continue; }
       if (ocupa(yo) + i.tam > MAX.porPersona) throw new Fallo(409, 'No te queda sitio para más imágenes. Borra algún concurso.');
       x.imagen = Number(bd.haz('INSERT INTO imagenes (concurso, autor, tipo, trozos, tam, creada) VALUES (?, ?, ?, ?, ?, ?)', nuevo, yo.id, i.tipo, i.trozos, i.tam, Date.now()).lastInsertRowid);
-      bd.haz('INSERT INTO trozos SELECT ?, i, datos FROM trozos WHERE imagen = ?', x.imagen, i.id);
+      if (s) for (let k = 0; k < i.trozos; k++) bd.haz('INSERT INTO trozos VALUES (?, ?, ?)', x.imagen, k, s.datos.slice(k * MAX.trozo, (k + 1) * MAX.trozo));
+      else bd.haz('INSERT INTO trozos SELECT ?, i, datos FROM trozos WHERE imagen = ?', x.imagen, i.id);
     }
     bd.haz('UPDATE concursos SET datos = ? WHERE id = ?', JSON.stringify(datos), nuevo);
     return { id: nuevo };
@@ -174,6 +186,7 @@ export function abrirConcursos({ ruta, bd, usuario, Fallo, enUso, seVe }) {
   });
   // solo la ve quien la subió, el host que la está jugando, o todos mientras está en pantalla: así nadie la adelanta
   ruta('GET', '/imagen/:n', 1, ({ yo }, id) => {
+    if (DIBUJOS.has(id) && seVe(yo.id, id)) return DIBUJOS.get(id);
     const i = bd.uno('SELECT * FROM imagenes WHERE id = ?', id);
     if (!i || !entera(i) || (i.autor !== yo.id && !seVe(yo.id, id))) throw new Fallo(404, 'Esa imagen no está disponible.');
     return { tipo: i.tipo, datos: bd.todos('SELECT datos FROM trozos WHERE imagen = ? ORDER BY i', id).map(t => t.datos).join('') };
