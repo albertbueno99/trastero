@@ -28,6 +28,7 @@ class Cliente {
 const jdir = join(dir, 'juegos-de-prueba');
 cpSync(join(AQUI, '..', 'juegos', '_plantilla'), join(jdir, 'contador'), { recursive: true });
 for (const f of ['web/index.html', 'web/juego.js']) writeFileSync(join(jdir, 'contador', f), readFileSync(join(jdir, 'contador', f), 'utf8').replaceAll('plantilla', 'contador'));
+writeFileSync(join(jdir, 'contador', 'web', 'portada.svg'), '<svg xmlns="http://www.w3.org/2000/svg"/>');
 mkdirSync(join(jdir, 'roto')); writeFileSync(join(jdir, 'roto', 'juego.json'), '{ esto no es json');
 cpSync(join(jdir, 'contador'), join(jdir, 'kofufu'), { recursive: true }); cpSync(join(jdir, 'contador'), join(jdir, '_oculto'), { recursive: true });
 async function arrancar() {
@@ -213,6 +214,7 @@ test('equipos Pokémon: cada uno guarda su tabla y solo con Pokémon de cada jue
 });
 test('juegos añadidos: carpeta, guardado, rutas propias y avisos', async () => {
   assert.deepEqual((await J[1].get('/juegos')).juegos.map(j => [j.id, j.nombre, j.autor]), [['contador', 'Mi juego', 'Tu nombre']], 'ni el roto, ni el que pisa a Kofufu, ni el oculto');
+  const { portada } = (await J[1].get('/juegos')).juegos[0]; assert.match(portada, /^\/contador\/portada\.svg\?v=\w+$/); assert.equal((await fetch(B + portada)).headers.get('content-type'), 'image/svg+xml');
   const p = await fetch(B + '/contador/sala'); assert.match(await p.text(), /\/contador\/juego\.js\?v=\w+/);
   assert.equal((await fetch(B + '/contador/juego.css')).status, 200); assert.equal((await fetch(B + '/contador/../servidor.js')).status, 404);
   assert.equal((await fetch(B + '/contador/servidor.js')).status, 404); assert.match(await (await fetch(B + '/kofufu')).text(), /\/kofufu\/app\.js/);
