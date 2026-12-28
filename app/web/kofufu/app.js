@@ -302,12 +302,14 @@ function vistaCuadro(main, inicial) {
 /* ---------- perfil ---------- */
 /* ---------- probar emotes (solo el administrador; se llega desde la administración del sitio) ---------- */
 async function vEmotes(vale) {
-  const a = await leer('/admin'); if (!vale()) return; titulo('Probar emotes');
+  const a = await leer('/admin'); if (!vale()) return; titulo("Probar emotes y voto doble");
   const otro = a.usuarios.find(u => u.id !== yo.id) || { id: yo.id + 1, nombre: 'Otro jugador', foto: null };
-  marco('admin', `<main class="ajustes"><h1>Probar emotes</h1><section class="caja" id="prueba-emotes"><p class="sub">Solo los ves y oyes tú: no se manda nada a nadie.</p>
+  marco('admin', `<main class="ajustes"><h1>Probar emotes y voto doble</h1><section class="caja" id="prueba-emotes"><p class="sub">Solo los ves y oyes tú: no se manda nada a nadie.</p>
       <div class="emo-escena"><div data-j="${yo.id}">${avatar(yo)}<b>${h(yo.nombre)}</b></div><div data-j="${otro.id}">${avatar(otro)}<b>${h(otro.nombre)}</b></div></div>
-      <div class="emo-grupos"><div><h3>Uno solo</h3><div class="emos">${Emotes.botones(Emotes.PROPIOS)}</div></div><div><h3>Contra otro</h3><div class="emos">${Emotes.botones(Emotes.CONTRA)}</div></div></div></section></main>`);
+      <div class="emo-grupos"><div><h3>Uno solo</h3><div class="emos">${Emotes.botones(Emotes.PROPIOS)}</div></div><div><h3>Contra otro</h3><div class="emos">${Emotes.botones(Emotes.CONTRA)}</div></div></div></section>
+      <section class="caja"><h2>Voto doble</h2><p class="sub">La animación que ve toda la mesa cuando alguien gasta el suyo. Aquí solo la ves y la oyes tú.</p><button type="button" class="btn doble" data-probar-doble><b>×2</b><span>Probar la animación</span></button></section></main>`);
   $('.ajustes').onclick = ev => {
+    if (ev.target.closest('[data-probar-doble]')) return fxDoble(true);
     const t = ev.target.closest('[data-emote]')?.dataset.emote; if (!t) return;
     const raiz = $('.emo-escena'), r = raiz.getBoundingClientRect();
     if (r.top < 0 || r.bottom > innerHeight) raiz.scrollIntoView({ block: 'center' }); // en el móvil los botones quedan lejos de la escena
