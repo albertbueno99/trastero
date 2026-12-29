@@ -56,6 +56,10 @@
     llanto: function () { for (var i = 0; i < 4; i++) tono(780 - i * 50, .12, .36, { tipo: 'triangle', a: 430 - i * 30, en: i * .4, sube: .05 }); },
     risa: function () { for (var i = 0; i < 8; i++) tono(430 - i * 14, .16, .11, { tipo: 'sawtooth', a: 300 - i * 8, en: i * .17, sube: .01 }); },
     fuego: function () { soplo(400, .5, 1.5, { tipo: 'lowpass', a: 900, sube: .25 }); for (var i = 0; i < 9; i++) soplo(3800, .18, .02, { en: .15 + i * .14 + Math.random() * .08 }); },
+    bandera: function () { [392, 523, 659, 784, 659, 784].forEach(function (f, i) { tono(f, .11, i > 4 ? .7 : .2, { tipo: 'sawtooth', en: i * .14, sube: .01 }); tono(f / 2, .1, i > 4 ? .7 : .2, { tipo: 'triangle', en: i * .14 }); }); for (var i = 0; i < 5; i++) soplo(500, .16, .22, { a: 1400, en: .2 + i * .5, sube: .1 }); },
+    ronquido: function () { for (var i = 0; i < 3; i++) { soplo(170, .5, .55, { tipo: 'lowpass', a: 430, en: i * .85, sube: .35 }); tono(86, .16, .5, { tipo: 'sawtooth', a: 70, en: i * .85, sube: .3 }); tono(950, .05, .3, { a: 1500, en: i * .85 + .52, sube: .12 }); } },
+    clonc: function () { metal(.4, 1, 480); tono(92, .85, .22, { a: 40 }); soplo(600, .7, .07, { tipo: 'lowpass' }); },
+    aplauso: function () { for (var i = 0; i < 10; i++) { soplo(1700 + Math.random() * 500, .5, .04, { en: i * .2, q: .6 }); soplo(900, .32, .03, { tipo: 'lowpass', en: i * .2 }); } },
     fiesta: function () { soplo(2600, .5, .08); tono(250, .3, .1, { a: 600 }); tono(466, .14, .5, { tipo: 'sawtooth', a: 494, en: .12, sube: .03 }); tono(587, .1, .5, { tipo: 'sawtooth', a: 622, en: .12, sube: .03 }); }
   };
 

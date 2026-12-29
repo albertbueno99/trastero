@@ -1,7 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { comparar, proponer, idVideo, mismoOrigen } from '../servidor/duplicados.js';
-import { sortear, tamano } from '../servidor/torneo.js';
+import { sortear, emparejar, tamano } from '../servidor/torneo.js';
+
+test('rondas siguientes: parejas al azar que no cruzan a la misma persona si se puede evitar', () => {
+  const cs = Array.from({ length: 16 }, (_, i) => ({ id: i + 1, usuario: i < 8 ? 1 : 2 + i % 4, origen: 'Juego ' + i })), de = new Map(cs.map(c => [c.id, c.usuario]));
+  const vistas = new Set();
+  for (let v = 0; v < 30; v++) { const r = emparejar(cs); assert.deepEqual(r.flat().sort((a, b) => a - b), cs.map(c => c.id)); for (const [a, b] of r) assert.notEqual(de.get(a), de.get(b)); vistas.add(JSON.stringify(r)); }
+  assert.ok(vistas.size > 20, 'cada sorteo sale distinto');
+  // si una persona tiene más de la mitad, se cruza consigo misma lo justo
+  const r = emparejar(cs.map(c => ({ ...c, usuario: c.id <= 10 ? 1 : c.id })));
+  assert.equal(r.filter(([a, b]) => a <= 10 && b <= 10).length, 2);
+  assert.deepEqual(emparejar([{ id: 1, usuario: 1, origen: 'A' }, { id: 2, usuario: 1, origen: 'A' }]).flat().sort(), [1, 2]);
+});
 
 let n = 0;
 const c = (titulo, origen, o = {}) => ({ video: 'v' + n++, titulo, origen, ...o });

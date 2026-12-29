@@ -364,17 +364,19 @@ ruta('POST', '/partidas/:n/repetir', 3, (x, id) => { juego.repetir(id); return {
 ruta('POST', '/partidas/:n/porra', 2, (x, id) => { juego.apostar(id, x.yo.id, +x.d.cruce, lado(x.d.lado)); return {}; });
 
 /* emotes: no se guardan, solo se reparten a quien está mirando la partida */
-const EMOTES = { propios: ['corazones', 'tiro', 'llorar', 'risa', 'fuego', 'fiesta'], contra: ['disparo', 'tomate', 'bofetada', 'bomba', 'beso', 'corona'] };
+const EMOTES = { propios: ['corazones', 'tiro', 'llorar', 'risa', 'fuego', 'fiesta', 'bandera', 'dormir'], contra: ['disparo', 'tomate', 'bofetada', 'bomba', 'beso', 'corona', 'yunque', 'aplauso'] };
 const ESPERA_EMOTE = 1500, ultimoEmote = new Map();
 ruta('POST', '/partidas/:n/emote', 2, (x, id) => {
   const tipo = String(x.d.tipo), propio = EMOTES.propios.includes(tipo), a = propio ? null : +x.d.a, de = x.yo.id;
   const juega = u => Number.isInteger(u) && !!bd.uno('SELECT 1 FROM jugadores WHERE partida = ? AND usuario = ?', id, u);
   if (!propio && !EMOTES.contra.includes(tipo)) throw new Fallo(400, 'Ese emote no existe.');
+  // la bandera lleva el país; qué países hay lo sabe la página, aquí solo se mira que sea un código
+  const pais = tipo === 'bandera' ? String(x.d.pais ?? 'es') : null; if (pais !== null && !/^[a-z]{2,10}$/.test(pais)) throw new Fallo(400, 'Esa bandera no existe.');
   if (!juega(de)) throw new Fallo(403, 'No estás en esta partida.');
   if (!propio && (a === de || !juega(a))) throw new Fallo(400, 'Elige a otro jugador de la partida.');
   if (Date.now() - (ultimoEmote.get(de) || 0) < ESPERA_EMOTE) throw new Fallo(429, 'Espera un momento antes de mandar otro.');
   ultimoEmote.set(de, Date.now());
-  for (const c of canales.get(id) || []) c.res.write(`event: emote\ndata: ${JSON.stringify({ tipo, de, a })}\n\n`);
+  for (const c of canales.get(id) || []) c.res.write(`event: emote\ndata: ${JSON.stringify({ tipo, de, a, ...(pais ? { pais } : {}) })}\n\n`);
   return {};
 });
 

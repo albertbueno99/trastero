@@ -250,3 +250,27 @@ button.cruce { text-align: left; width: 100%; padding: 0; font: inherit; color: 
 @keyframes dfx-banda { from { transform: rotate(-3deg) scale(2.4); opacity: 0; } }
 @keyframes dfx-tiembla { 10% { transform: translate(-9px, 6px) rotate(-.6deg); } 30% { transform: translate(8px, -6px) rotate(.5deg); } 50% { transform: translate(-6px, 3px); } 70% { transform: translate(4px, -2px); } 90% { transform: translate(-2px, 1px); } }
 @media (prefers-reduced-motion: reduce) { .dfx-rayos, .dfx-ch, .dfx-luz { display: none; } .dfx-x, .doble-fx strong, .dfx-t, .hay-doble { animation: none; } }
+
+/* ---------- moneda para el voto propio ---------- */
+.moneda-fx { position: fixed; inset: 0; z-index: 190; display: grid; place-content: center; justify-items: center; gap: 18px; padding: 18px; text-align: center; pointer-events: none; background: rgb(12 6 26 / .9); perspective: 900px; animation: dfx-entra .15s backwards, dfx-fuera .35s 2.9s forwards; }
+.mfx-m { position: relative; width: min(56vmin, 300px); aspect-ratio: 1; transform-style: preserve-3d; transform: rotateX(var(--fin)); animation: mfx-gira 1.45s cubic-bezier(.3, .1, .3, 1) backwards; }
+.mfx-m i { position: absolute; inset: 0; border-radius: 50%; background: var(--papel) center / cover; backface-visibility: hidden; -webkit-backface-visibility: hidden; border: 8px solid var(--a); box-shadow: 0 0 0 3px var(--tinta); }
+.mfx-m i.b { border-color: var(--b); transform: rotateX(180deg); }
+.moneda-fx strong { font: 400 clamp(30px, 8vmin, 72px)/1 var(--disp); text-transform: uppercase; padding: .14em .4em .18em; background: var(--a); color: var(--a-t); transform: rotate(-3deg); max-width: 92vw; animation: dfx-banda .3s 1.5s cubic-bezier(.2, 1.4, .5, 1) backwards; }
+.moneda-fx.b strong { background: var(--b); color: var(--b-t); }
+.moneda-fx p { font-weight: 700; color: var(--tinta); max-width: 22em; animation: dfx-entra .3s 1.8s backwards; }
+@keyframes mfx-gira { 0% { transform: translateY(30vh) rotateX(0) scale(.6); } 45% { transform: translateY(-16vh) rotateX(calc(var(--fin) * .6)) scale(1.15); } 85% { transform: translateY(2vh) rotateX(var(--fin)); } 92% { transform: translateY(-2vh) rotateX(var(--fin)); } }
+@media (prefers-reduced-motion: reduce) { .mfx-m, .moneda-fx strong { animation: none; } }
+.es-voto .pie .btn.azar { flex: 1 1 40%; white-space: normal; } .es-voto .pie .btn.azar + .btn.doble:not([hidden]) { flex: 1 1 40%; }
+
+/* ---------- banderas ---------- */
+.emos { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.emo-tela { filter: drop-shadow(0 3px 0 rgb(0 0 0 / .35)); } .emo-tela svg { width: 100%; height: 100%; display: block; }
+.emo-paises { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 6px; max-height: min(46dvh, 340px); overflow-y: auto; transition: opacity .15s; } .emo-paises.espera { opacity: .4; pointer-events: none; }
+.caja > .emo-paises { max-height: none; margin-top: 10px; }
+.emo-paises button { display: grid; justify-items: center; align-content: start; gap: 5px; padding: 8px 2px 6px; background: var(--fondo); color: var(--tinta); font-size: 12px; font-weight: 600; line-height: 1.1; text-align: center; border: 2px solid transparent; }
+.emo-paises button[aria-pressed="true"] { border-color: var(--a); }
+.emo-paises svg { width: 45px; height: 30px; } .emo-paises .emo-volver { color: var(--suave); } .emo-paises .emo-volver svg { width: 30px; height: 30px; }
+.emo-busca { width: 100%; min-height: 44px; padding: 0 12px; background: var(--fondo); color: var(--tinta); border: 2px solid var(--tenue); font: inherit; } .emo-busca:focus { border-color: var(--a); outline: none; } .emo-paises [hidden] { display: none; }
+/* cada ronda se sortea de nuevo: sin líneas de llave entre una ronda y la siguiente */
+.ronda .nodo::after, .ronda .nodo::before { display: none !important; }

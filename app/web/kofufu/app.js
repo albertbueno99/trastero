@@ -289,7 +289,7 @@ function vistaCuadro(main, inicial) {
   }
   function actualizar(n) {
     e = n; const primero = ronda === null;
-    $('.cua-cab .sub', main).textContent = e.estado === 'fin' ? 'Toca un cruce para ver quién votó qué.' : `${e.jugados} de ${e.porJugar} cruces jugados. Las canciones siguen tapadas hasta que les toca.`;
+    $('.cua-cab .sub', main).textContent = e.estado === 'fin' ? 'Toca un cruce para ver quién votó qué.' : `${e.jugados} de ${e.porJugar} cruces jugados. Cada ronda se sortea de nuevo entre las que pasan.`;
     pon($('.rondas', main), e.nombres.map((r, i) => `<button type="button" data-ronda="${i}">${r}</button>`).join(''));
     llave.style.setProperty('--rondas', e.rondas);
     pon(llave, e.nombres.map((r, i) => `<section class="ronda" data-n="${i}"${i === e.rondas - 1 ? ' data-ult' : ''}><h2>${r}</h2><div class="cruces">${e.cruces.filter(c => c.ronda === i).map(c => `<div class="nodo">${cruce(c)}</div>`).join('')}</div></section>`).join(''));
@@ -306,14 +306,16 @@ async function vEmotes(vale) {
   const otro = a.usuarios.find(u => u.id !== yo.id) || { id: yo.id + 1, nombre: 'Otro jugador', foto: null };
   marco('admin', `<main class="ajustes"><h1>Probar emotes y voto doble</h1><section class="caja" id="prueba-emotes"><p class="sub">Solo los ves y oyes tú: no se manda nada a nadie.</p>
       <div class="emo-escena"><div data-j="${yo.id}">${avatar(yo)}<b>${h(yo.nombre)}</b></div><div data-j="${otro.id}">${avatar(otro)}<b>${h(otro.nombre)}</b></div></div>
-      <div class="emo-grupos"><div><h3>Uno solo</h3><div class="emos">${Emotes.botones(Emotes.PROPIOS)}</div></div><div><h3>Contra otro</h3><div class="emos">${Emotes.botones(Emotes.CONTRA)}</div></div></div></section>
+      <div class="emo-grupos"><div><h3>Uno solo</h3><div class="emos">${Emotes.botones(Emotes.PROPIOS)}</div></div><div><h3>Contra otro</h3><div class="emos">${Emotes.botones(Emotes.CONTRA)}</div></div></div>
+      <h3>Banderas</h3><input type="search" class="emo-busca" data-emo-busca placeholder="Buscar bandera" aria-label="Buscar bandera" autocomplete="off"><div class="emo-paises">${Emotes.PAISES.map(([c, n]) => `<button type="button" data-emo-pais="${c}" aria-pressed="${c === Emotes.miPais()}">${Emotes.telaDe(c)}<span>${n}</span></button>`).join('')}</div></section>
       <section class="caja"><h2>Voto doble</h2><p class="sub">La animación que ve toda la mesa cuando alguien gasta el suyo. Aquí solo la ves y la oyes tú.</p><button type="button" class="btn doble" data-probar-doble><b>×2</b><span>Probar la animación</span></button></section></main>`);
   $('.ajustes').onclick = ev => {
     if (ev.target.closest('[data-probar-doble]')) return fxDoble(true);
-    const t = ev.target.closest('[data-emote]')?.dataset.emote; if (!t) return;
+    const pb = ev.target.closest('[data-emo-pais]'); if (pb) { for (const x of $$('[data-emo-pais]')) x.setAttribute('aria-pressed', x === pb); }
+    const t = pb ? 'bandera' : ev.target.closest('[data-emote]')?.dataset.emote; if (!t) return;
     const raiz = $('.emo-escena'), r = raiz.getBoundingClientRect();
     if (r.top < 0 || r.bottom > innerHeight) raiz.scrollIntoView({ block: 'center' }); // en el móvil los botones quedan lejos de la escena
-    Emotes.lanzar({ tipo: t, de: yo.id, a: Emotes.CONTRA.some(x => x[0] === t) ? otro.id : null }, [yo, otro], { suena: true, raiz });
+    Emotes.lanzar({ tipo: t, de: yo.id, a: Emotes.CONTRA.some(x => x[0] === t) ? otro.id : null, pais: $('[data-emo-pais][aria-pressed="true"]')?.dataset.emoPais }, [yo, otro], { suena: true, raiz });
   };
 }
 

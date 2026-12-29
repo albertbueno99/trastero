@@ -66,6 +66,16 @@ function fxDoble(suena) {
   setTimeout(() => d.remove(), 3700);
 }
 
+/** Para el indeciso: una moneda con las dos canciones elige su voto. Solo la ve quien la tira. */
+function fxMoneda(A, B, l) {
+  $('.moneda-fx')?.remove();
+  const d = document.createElement('div'), c = l === 'a' ? A : B; d.className = 'moneda-fx ' + l;
+  d.innerHTML = `<div class="mfx-m" style="--fin:${l === 'a' ? 2160 : 2340}deg"><i class="a" style="background-image:url(${imagenDe(A)})"></i><i class="b" style="background-image:url(${imagenDe(B)})"></i></div><strong>${h(c.titulo)}</strong><p>Lo ha decidido la moneda. Puedes cambiarlo si no te convence.</p>`;
+  document.body.append(d); Sonido.lanzar();
+  setTimeout(() => d.remove(), quieto ? 2200 : 3300);
+  return new Promise(ok => setTimeout(() => { Sonido.golpe(9); ok(); }, quieto ? 100 : 1450));
+}
+
 /* ---------- pantalla compartida ---------- */
 function vistaPantalla(main, inicial) {
   let clave = '', parte = null;
@@ -295,7 +305,11 @@ function porraPantalla(main, e0) {
 
 /* ---------- votar, desde el móvil ---------- */
 function vistaVotar(main, inicial) {
-  let clave = null, e = inicial, mio = null, dob = null;
+  let clave = null, e = inicial, mio = null, dob = null, tirando = false;
+  async function votarA(l) {
+    const antes = mio; mio = l; marcar(); Sonido.miVoto();
+    try { await enviar(`/partidas/${e.id}/votar`, { cruce: e.actual.id, lado: mio }); } catch (x) { mio = antes; marcar(); aviso(x.message, true); }
+  }
   function montar() {
     if (e.fase === 'porra') {
       main.innerHTML = `<div class="porra es-mia"><div class="due-cab"><h1>Tu porra</h1><p class="cruce-n">${h(e.porra.nombre)}</p></div><ul class="jugadores"></ul><p class="porra-t">¿Quién gana cada cruce? Nadie ve lo que eliges. Esto no es tu voto.</p><ul class="apuestas"></ul><p class="msg" role="status"></p></div>`;
@@ -304,7 +318,7 @@ function vistaVotar(main, inicial) {
     const [A, B] = marcos(e);
     const lado = (l, c) => `<button type="button" class="lado ${l}" data-votar="${l}" aria-pressed="false"><div class="video">${lam(imagenDe(c))}<div class="votantes"></div><p class="autor" hidden></p></div><div class="ficha"><h2>${h(c.titulo)}</h2><p>${h(c.origen)}</p></div><span class="marca">${I.ok}<span>Tu voto</span></span><div class="res"><b class="num"></b></div></button>`;
     main.innerHTML = `<div class="duelo es-voto" data-fase="votando"><div class="due-cab"><h1>¿Con cuál te quedas?</h1><p class="cruce-n">${h(e.actual.nombre)}${e.actual.de > 1 ? `, cruce ${e.actual.num} de ${e.actual.de}` : ''}</p><p class="hay-doble" hidden></p></div><ul class="jugadores"></ul>
-      <div class="ring">${lado('a', A)}<div class="vs" aria-hidden="true"><span class="vs-t">VS</span></div>${lado('b', B)}</div><footer class="pie"><p class="msg" role="status"></p><button type="button" class="btn doble" data-doble hidden></button><button type="button" class="btn sec" data-tiro hidden>Pegarme un tiro</button></footer></div>`;
+      <div class="ring">${lado('a', A)}<div class="vs" aria-hidden="true"><span class="vs-t">VS</span></div>${lado('b', B)}</div><footer class="pie"><p class="msg" role="status"></p><button type="button" class="btn sec azar" data-azar hidden>Tirar moneda</button><button type="button" class="btn doble" data-doble hidden></button><button type="button" class="btn sec" data-tiro hidden>Pegarme un tiro</button></footer></div>`;
   }
   main.addEventListener('click', async ev => {
     const v = ev.target.closest('[data-votar]'), p = ev.target.closest('[data-apuesta]'), d = ev.target.closest('[data-doble]');
@@ -313,10 +327,13 @@ function vistaVotar(main, inicial) {
       if (await confirmar('¿Gastar tu voto doble aquí?', 'Tu voto en este cruce valdrá por dos. Solo tienes uno en toda la partida y no se puede retirar. Todos verán que alguien lo ha usado, pero no quién ni a qué canción hasta que se cuenten los votos.', 'Gastar voto doble')) conBoton(d, () => enviar(`/partidas/${e.id}/doble`, { cruce }));
       return;
     }
-    if (v && e.fase === 'votando') {
-      const antes = mio; mio = v.dataset.votar; marcar(); Sonido.miVoto();
-      try { await enviar(`/partidas/${e.id}/votar`, { cruce: e.actual.id, lado: mio }); } catch (x) { mio = antes; marcar(); aviso(x.message, true); }
+    if (ev.target.closest('[data-azar]') && e.fase === 'votando' && !tirando) {
+      const cruce = e.actual.id, l = crypto.getRandomValues(new Uint8Array(1))[0] & 1 ? 'a' : 'b';
+      tirando = true; try { await fxMoneda(...marcos(e), l); } finally { tirando = false; }
+      if (e.fase === 'votando' && e.actual?.id === cruce) votarA(l);
+      return;
     }
+    if (v && e.fase === 'votando' && !tirando) votarA(v.dataset.votar);
     if (p) {
       const c = e.porra?.cruces.find(x => x.id === +p.dataset.apuesta); if (!c) return;
       const antes = c.mia; c.mia = p.dataset.l; apuestas();
@@ -342,8 +359,9 @@ function vistaVotar(main, inicial) {
     const nd = a.dobles || 0, chip = $('.hay-doble', due), bd = $('[data-doble]', due), aqui = a.miDoble === 'aqui';
     if (dob !== null && nd > dob) fxDoble(aqui); // en el móvil solo suena el de quien lo ha gastado
     dob = nd; chip.hidden = !nd; if (nd) chip.textContent = fraseDobles(nd);
+    $('[data-azar]', due).hidden = e.fase !== 'votando' || !!mio;
     bd.hidden = !(aqui || (a.miDoble === 'libre' && e.fase === 'votando')); bd.dataset.e = a.miDoble;
-    pon(bd, aqui ? '<b>×2</b><span>Tu voto vale doble en este cruce</span>' : '<b>×2</b><span>Gastar mi voto doble</span>');
+    pon(bd, aqui ? '<b>×2</b><span>Tu voto vale doble en este cruce</span>' : '<b>×2</b><span>Voto doble</span>');
     due.dataset.fase = r ? 'fin' : e.fase === 'revelando' ? 'cuenta' : urge ? 'urge' : 'votando';
     $$('[data-votar]', due).forEach(b => { b.disabled = e.fase !== 'votando'; });
     $('[data-tiro]', due).hidden = !r || e.canciones[r.gana === 'a' ? a.b : a.a].de !== yo.id;

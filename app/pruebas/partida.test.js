@@ -181,6 +181,9 @@ test('emotes: llegan a todos, con espera y solo entre jugadores de la partida', 
   assert.equal((await J[2].mal(`/partidas/${id}/emote`, { tipo: 'beso', a: yo2 })).e, 400, 'a uno mismo');
   assert.equal((await J[2].mal(`/partidas/${id}/emote`, { tipo: 'beso', a: 9999 })).e, 400, 'a quien no juega');
   await J[2].post(`/partidas/${id}/emote`, { tipo: 'tiro' });
+  await J[3].post(`/partidas/${id}/emote`, { tipo: 'bandera', pais: 'fr' });
+  assert.equal((await J[4].mal(`/partidas/${id}/emote`, { tipo: 'bandera', pais: '<b>' })).e, 400, 'la bandera es solo un código');
+  await J[4].post(`/partidas/${id}/emote`, { tipo: 'yunque', a: yo2 });
 });
 test('bolsa: llena los huecos del cuadro al azar y el resto no juega', async () => {
   const juega = async (lista, bolsa) => {

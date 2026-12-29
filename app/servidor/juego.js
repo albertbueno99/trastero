@@ -1,7 +1,7 @@
 // Reglas de una partida. Todo lo secreto se filtra aquí: quién puso cada canción,
 // qué canciones faltan por salir y hacia dónde va una votación abierta.
 import { randomInt } from 'node:crypto';
-import { sortear, tamano, nombreRonda, barajar } from './torneo.js';
+import { sortear, emparejar, tamano, nombreRonda, barajar } from './torneo.js';
 
 export class Fallo extends Error { constructor(estado, texto, extra) { super(texto); this.estado = estado; this.extra = extra; } }
 
@@ -26,14 +26,20 @@ export function crearJuego(bd, avisar) {
         const [a, b] = r === 0 ? primera[k] : [null, null];
         bd.haz('INSERT INTO cruces (partida, ronda, pos, a, b, gana, directa) VALUES (?, ?, ?, ?, ?, ?, ?)', id, r, k, a, b, r === 0 && b === null ? a : null, r === 0 && b === null ? 1 : 0);
       }
-      // las que pasan directas ocupan ya su sitio en la segunda ronda
-      for (const c of bd.todos('SELECT pos, a FROM cruces WHERE partida = ? AND ronda = 0 AND directa = 1', id)) bd.haz(`UPDATE cruces SET ${c.pos % 2 ? 'b' : 'a'} = ? WHERE partida = ? AND ronda = 1 AND pos = ?`, c.a, id, c.pos >> 1);
       bd.haz("UPDATE partidas SET estado = 'juego' WHERE id = ?", id);
       abrirSiguiente(id);
     });
     avisar(id);
   }
   const pendiente = id => bd.uno('SELECT * FROM cruces WHERE partida = ? AND gana IS NULL ORDER BY ronda, pos LIMIT 1', id);
+  /** Al acabar una ronda, la siguiente se sortea de nuevo entre las que han pasado (las directas también). */
+  function sortearRonda(id, ronda) {
+    if (bd.uno('SELECT 1 FROM cruces WHERE partida = ? AND ronda = ? AND gana IS NULL', id, ronda)) return;
+    const sig = bd.todos('SELECT id, gana FROM cruces WHERE partida = ? AND ronda = ? ORDER BY pos', id, ronda + 1);
+    if (!sig.length || sig.some(c => c.gana)) return;
+    const pasan = bd.todos('SELECT x.id, x.usuario, x.origen FROM cruces c JOIN canciones x ON x.id = c.gana WHERE c.partida = ? AND c.ronda = ?', id, ronda);
+    emparejar(pasan).forEach(([a, b], i) => bd.haz('UPDATE cruces SET a = ?, b = ? WHERE id = ?', a, b, sig[i].id));
+  }
   function abrirSiguiente(id) {
     const c = pendiente(id);
     bd.haz('UPDATE canciones SET sonada = 1 WHERE id IN (?, ?)', c.a, c.b);
@@ -46,9 +52,10 @@ export function crearJuego(bd, avisar) {
     bd.junto(() => {
       const p = partida(id);
       if (p.estado !== 'juego' || !['resultado', 'porra'].includes(p.fase)) throw new Fallo(409, 'Todavía no toca pasar al siguiente cruce.');
+      const ult = bd.uno('SELECT ronda FROM cruces WHERE id = ?', p.cruce);
+      if (p.fase === 'resultado') sortearRonda(id, ult.ronda);
       const c = pendiente(id);
       if (!c) { bd.haz("UPDATE partidas SET estado = 'fin', fase = NULL, cruce = NULL WHERE id = ?", id); return; }
-      const ult = bd.uno('SELECT ronda FROM cruces WHERE id = ?', p.cruce);
       if (p.fase === 'resultado' && c.ronda > ult.ronda && apostables(id, c.ronda).length) bd.haz("UPDATE partidas SET fase = 'porra' WHERE id = ?", id);
       else abrirSiguiente(id);
     });
@@ -90,7 +97,6 @@ export function crearJuego(bd, avisar) {
       const peso = k => v.reduce((n, x) => n + (x.lado === k ? 1 + x.doble : 0), 0), a = peso('a'), b = peso('b');
       const lado = a === b ? (randomInt(2) ? 'a' : 'b') : a > b ? 'a' : 'b';
       bd.haz('UPDATE cruces SET gana = ?, moneda = ? WHERE id = ?', c[lado], a === b ? randomInt(1, 1e9) : null, c.id);
-      bd.haz(`UPDATE cruces SET ${c.pos % 2 ? 'b' : 'a'} = ? WHERE partida = ? AND ronda = ? AND pos = ?`, c[lado], id, c.ronda + 1, c.pos >> 1);
       bd.haz("UPDATE partidas SET fase = 'revelando' WHERE id = ?", id);
     });
     avisar(id); vigilar(id);
@@ -106,7 +112,6 @@ export function crearJuego(bd, avisar) {
       const p = partida(id); if (p.fase !== 'resultado') throw new Fallo(409, 'Solo se puede repetir la votación que acaba de terminar.');
       const c = bd.uno('SELECT * FROM cruces WHERE id = ?', p.cruce);
       bd.haz('UPDATE cruces SET gana = NULL, moneda = NULL WHERE id = ?', c.id);
-      bd.haz(`UPDATE cruces SET ${c.pos % 2 ? 'b' : 'a'} = NULL WHERE partida = ? AND ronda = ? AND pos = ?`, id, c.ronda + 1, c.pos >> 1);
       bd.haz('DELETE FROM votos WHERE cruce = ?', c.id);
       bd.haz('DELETE FROM dobles WHERE cruce = ?', c.id); // al repetir, los votos dobles de este cruce se devuelven
       bd.haz("UPDATE partidas SET fase = 'votando' WHERE id = ?", id);
@@ -138,9 +143,8 @@ export function crearJuego(bd, avisar) {
     const slot = (c, k) => { const x = c[k]; if (c.directa && k === 'b') return { t: 'directa' }; if (!x) return { t: 'espera' }; return cs.get(x).sonada ? { t: 'cancion', c: x } : { t: 'oculta' }; };
     const recuento = c => { const v = porCruce.get(c.id) || [], l = k => v.filter(x => x.lado === k).map(x => x.usuario); const a = l('a'), b = l('b'), d = [...a, ...b].filter(u => doblo(c.id, u)), n = x => x.length + x.filter(u => d.includes(u)).length; return { gana: c.gana === c.a ? 'a' : 'b', moneda: c.moneda, votos: { a, b }, dobles: d, n: { a: n(a), b: n(b) } }; };
     const cruces = cr.map(c => {
-      // el hueco de la ronda siguiente no puede chivar quién ha ganado antes de tiempo
-      const tapa = k => { const de = cr.find(x => x.ronda === c.ronda - 1 && x.pos === c.pos * 2 + (k === 'b' ? 1 : 0)); return de && oculto(de) ? { t: 'espera' } : slot(c, k); };
-      return { id: c.id, ronda: c.ronda, pos: c.pos, a: tapa('a'), b: tapa('b'), ...(c.directa ? { directa: true } : {}), ...(c.gana && !c.directa && !oculto(c) ? recuento(c) : {}) };
+      // la ronda siguiente no se sortea hasta que acaba esta: sus huecos no chivan nada
+      return { id: c.id, ronda: c.ronda, pos: c.pos, a: slot(c, 'a'), b: slot(c, 'b'), ...(c.directa ? { directa: true } : {}), ...(c.gana && !c.directa && !oculto(c) ? recuento(c) : {}) };
     });
     const ronda = c => ({ ronda: c.ronda, nombre: nombreRonda(c.ronda, rondas), num: cr.filter(x => x.ronda === c.ronda && !x.directa && x.pos <= c.pos).length, de: cr.filter(x => x.ronda === c.ronda && !x.directa).length });
 

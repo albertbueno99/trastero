@@ -25,12 +25,85 @@ const Emotes = (() => {
     risa: caja('<circle cx="32" cy="32" r="26" fill="#f3dc6b"/><path d="M16 27l5-5 5 5M38 27l5-5 5 5" fill="none" stroke-width="4"/><path d="M17 35h30q-2 15-15 15T17 35z" fill="#ff5470"/>'),
     llanto: caja('<circle cx="32" cy="32" r="26" fill="#f3dc6b"/><path d="M17 26q5 4 9 0M38 26q5 4 9 0" fill="none" stroke-width="4"/><path d="M22 45q10-10 20 0" fill="none" stroke-width="4"/><path d="M15 32h8v25q-8-4-8-10zM41 32h8v15q0 6-8 10z" fill="#6aa5f8"/>'),
     fiesta: caja('<path d="M6 58l14-34 20 20z" fill="#ffa02e"/><path d="M14 40l10 10M20 24l20 20" fill="none"/><path d="M36 22q-2-9 6-14M44 28q8-6 14-1M40 25L54 10" fill="none" stroke="#c3a2ff" stroke-width="5"/><circle cx="28" cy="10" r="4" fill="#ff5470" stroke="none"/><circle cx="54" cy="42" r="4" fill="#58c7a0" stroke="none"/>'),
+    bandera: caja('<path d="M11 5v55" fill="none" stroke-width="5"/><path d="M11 9q12-6 24 0t24 0v26q-12 6-24 0t-24 0z" fill="#ffa02e"/><path d="M11 22q12-6 24 0t24 0" fill="none" stroke="#fff6c9" stroke-width="4"/>'),
+    dormir: caja('<circle cx="27" cy="37" r="22" fill="#f3dc6b"/><path d="M13 35q4 4 8 0M29 35q4 4 8 0" fill="none" stroke-width="3.500"/><circle cx="25" cy="47" r="3.500" fill="#190a3a" stroke="none"/><path d="M44 6h14L44 22h14" fill="none" stroke="#c3a2ff" stroke-width="5"/>'),
+    zeta: '<svg viewBox="0 0 64 64" aria-hidden="true" fill="none" stroke-linejoin="round" stroke-linecap="round"><path d="M14 12h36L14 52h36" stroke="#190a3a" stroke-width="15"/><path d="M14 12h36L14 52h36" stroke="#c3a2ff" stroke-width="8"/></svg>',
+    yunque: caja('<path d="M2 18h58v10H45q-7 3-7 11h6l6 16H14l6-16h6q0-8-9-11h-5Q5 26 2 18z" fill="#9a90b8"/><path d="M10 23h44" fill="none" stroke="#fff" stroke-width="3"/>'),
+    palmas: caja(`<g transform="translate(-3 12) scale(.62) rotate(-14 32 32)"><path d="M18 33V13a4 4 0 0 1 8 0V8a4 4 0 0 1 8 0v4a4 4 0 0 1 8 0v7a4 4 0 0 1 8 0v22c0 11-7 18-17 18-9 0-13-4-17-11L6 37c-3-6 4-9 7-5z" fill="#ffd9a8"/></g><g transform="translate(67 12) scale(-.62 .62) rotate(-14 32 32)"><path d="M18 33V13a4 4 0 0 1 8 0V8a4 4 0 0 1 8 0v4a4 4 0 0 1 8 0v7a4 4 0 0 1 8 0v22c0 11-7 18-17 18-9 0-13-4-17-11L6 37c-3-6 4-9 7-5z" fill="#ffd9a8"/></g><path d="M32 4v9M20 7l4 8M44 7l-4 8" fill="none" stroke="#f3dc6b" stroke-width="4"/>`),
     tiro: caja(`<path d="M60 20H25v12h15l3 7h6l-3 16h13l-2-18 4-5z" fill="#c3a2ff"/><path d="M41 39q-6 1-8-7" fill="none"/><path d="${estrella(8, 30, 14)}" fill="#ffa02e" transform="translate(-4 8) scale(.56)"/>`)
   };
-  const PROPIOS = [['corazones', 'Corazones', D.corazon], ['tiro', 'Me pego un tiro', D.tiro], ['llorar', 'Llorar', D.llanto], ['risa', 'Reírme', D.risa], ['fuego', 'En llamas', D.llama], ['fiesta', 'Fiesta', D.fiesta]];
-  const CONTRA = [['disparo', 'Disparar', D.pistola], ['tomate', 'Tomatazo', D.tomate], ['bofetada', 'Bofetada', D.mano], ['bomba', 'Bomba', D.bomba], ['beso', 'Beso', D.labios], ['corona', 'Corona', D.corona]];
+  const PROPIOS = [['corazones', 'Corazones', D.corazon], ['tiro', 'Me pego un tiro', D.tiro], ['llorar', 'Llorar', D.llanto], ['risa', 'Reírme', D.risa], ['fuego', 'En llamas', D.llama], ['fiesta', 'Fiesta', D.fiesta], ['bandera', 'Bandera', D.bandera], ['dormir', 'Dormirme', D.dormir]];
+  const CONTRA = [['disparo', 'Disparar', D.pistola], ['tomate', 'Tomatazo', D.tomate], ['bofetada', 'Bofetada', D.mano], ['bomba', 'Bomba', D.bomba], ['beso', 'Beso', D.labios], ['corona', 'Corona', D.corona], ['yunque', 'Yunque', D.yunque], ['aplauso', 'Aplaudir', D.palmas]];
   const dibujoDe = t => [...PROPIOS, ...CONTRA].find(x => x[0] === t)?.[2];
   const botones = v => v.map(([t, n, d]) => `<button type="button" class="emo" data-emote="${t}">${d}<span>${n}</span></button>`).join('');
+
+  /* ---------- banderas: dibujadas aquí, porque los emojis de bandera no se ven en Windows ---------- */
+  const fr = (dir, spec) => { const p = spec.split(' ').map(x => x.split('*')), tot = p.reduce((n, x) => n + +(x[1] || 1), 0); let o = 0; return p.map(([c, k = 1]) => { const a = o / tot, b = (o += +k) / tot; return dir === 'h' ? `<rect x="0" y="${(a * 40).toFixed(2)}" width="60" height="${((b - a) * 40 + .3).toFixed(2)}" fill="${c}"/>` : `<rect x="${(a * 60).toFixed(2)}" y="0" width="${((b - a) * 60 + .3).toFixed(2)}" height="40" fill="${c}"/>`; }).join(''); };
+  const liso = c => `<rect width="60" height="40" fill="${c}"/>`, disco = (x, y, r, c) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${c}"/>`;
+  const astro = (x, y, r, c, hueco) => `<path d="${Array.from({ length: 10 }, (_, i) => { const a = i / 5 * Math.PI, q = i % 2 ? r * .42 : r; return (i ? 'L' : 'M') + (x + Math.sin(a) * q).toFixed(1) + ' ' + (y - Math.cos(a) * q).toFixed(1); }).join('')}z" ${hueco ? `fill="none" stroke="${c}" stroke-width="1.6"` : `fill="${c}"`}/>`;
+  const nordica = (f, c, c2) => liso(f) + `<path d="M16 0h10v15h34v10H26v15H16V25H0V15h16z" fill="${c}"/>` + (c2 ? `<path d="M18.500 0h5v17.500H60v5H23.500V40h-5V22.500H0v-5h18.500z" fill="${c2}"/>` : '');
+  const aspas = (c, g) => `<path d="M0 0l60 40M60 0L0 40" stroke="${c}" stroke-width="${g}"/>`, cruz = (c, g) => `<path d="M30 0v40M0 20h60" stroke="${c}" stroke-width="${g}"/>`;
+  const SENYERA = fr('h', '#fcdd09 #da121a #fcdd09 #da121a #fcdd09 #da121a #fcdd09 #da121a #fcdd09');
+  const pico = (c, an = 24) => `<path d="M0 0l${an} 20L0 40z" fill="${c}"/>`, caja2 = (x, y, an, al, c) => `<rect x="${x}" y="${y}" width="${an}" height="${al}" fill="${c}"/>`;
+  const luna = (x, y, r, c) => `<path d="M${x + r * .45} ${y - r * .87}a${r} ${r} 0 1 0 0 ${r * 1.74}a${r * .9} ${r * .9} 0 1 1 0 ${-r * 1.74}z" fill="${c}"/>`;
+  const UNION = `<g transform="scale(.5)">${liso('#012169') + aspas('#fff', 8) + aspas('#c8102e', 3) + cruz('#fff', 12) + cruz('#c8102e', 7)}</g>`;
+  const BASE = [
+    ['es', 'España', fr('h', '#c60b1e #ffc400*2 #c60b1e')], ['fr', 'Francia', fr('v', '#0055a4 #fff #ef4135')], ['it', 'Italia', fr('v', '#009246 #fff #ce2b37')], ['de', 'Alemania', fr('h', '#111 #dd0000 #ffce00')],
+    ['pt', 'Portugal', fr('v', '#006600*2 #ff0000*3') + disco(24, 20, 6, '#ffe000')], ['gb', 'Reino Unido', liso('#012169') + aspas('#fff', 8) + aspas('#c8102e', 3) + cruz('#fff', 12) + cruz('#c8102e', 7)],
+    ['us', 'EE. UU.', fr('h', '#b22234 #fff #b22234 #fff #b22234 #fff #b22234') + '<rect width="26" height="22.900" fill="#3c3b6e"/>' + [[6, 6], [13, 6], [20, 6], [9.500, 11.500], [16.500, 11.500], [6, 17], [13, 17], [20, 17]].map(([x, y]) => disco(x, y, 1.500, '#fff')).join('')],
+    ['mx', 'México', fr('v', '#006847 #fff #ce1126') + disco(30, 20, 4, '#8a5a2b')], ['ar', 'Argentina', fr('h', '#74acdf #fff #74acdf') + disco(30, 20, 4, '#f6b40e')], ['co', 'Colombia', fr('h', '#fcd116*2 #003893 #ce1126')],
+    ['ve', 'Venezuela', fr('h', '#ffcc00 #00247d #cf142b')], ['cl', 'Chile', fr('h', '#fff #d52b1e') + '<rect width="20" height="20" fill="#0039a6"/>' + astro(10, 10, 6, '#fff')], ['pe', 'Perú', fr('v', '#d91023 #fff #d91023')],
+    ['br', 'Brasil', liso('#009c3b') + '<path d="M30 5l24 15-24 15L6 20z" fill="#ffdf00"/>' + disco(30, 20, 7.500, '#002776')], ['ie', 'Irlanda', fr('v', '#169b62 #fff #ff883e')], ['nl', 'Países Bajos', fr('h', '#ae1c28 #fff #21468b')],
+    ['be', 'Bélgica', fr('v', '#111 #fae042 #ed2939')], ['ch', 'Suiza', liso('#d52b1e') + '<path d="M26 9h8v7h7v8h-7v7h-8v-7h-7v-8h7z" fill="#fff"/>'], ['se', 'Suecia', nordica('#006aa7', '#fecc00')], ['no', 'Noruega', nordica('#ba0c2f', '#fff', '#00205b')],
+    ['dk', 'Dinamarca', nordica('#c8102e', '#fff')], ['fi', 'Finlandia', nordica('#fff', '#003580')], ['pl', 'Polonia', fr('h', '#fff #dc143c')], ['ua', 'Ucrania', fr('h', '#0057b7 #ffd700')], ['ro', 'Rumanía', fr('v', '#002b7f #fcd116 #ce1126')],
+    ['ma', 'Marruecos', liso('#c1272d') + astro(30, 20, 9, '#006233', true)], ['jp', 'Japón', liso('#fff') + disco(30, 20, 11, '#bc002d')], ['cn', 'China', liso('#de2910') + astro(13, 12, 7, '#ffde00')],
+    ['ca', 'Canadá', fr('v', '#f00 #fff*2 #f00') + '<path d="M30 7l3 7 6-2-2 7 6 2-7 5 1 5-7-2-7 2 1-5-7-5 6-2-2-7 6 2z" fill="#f00"/>'],
+    ['an', 'Andalucía', fr('h', '#006633 #fff #006633')], ['as', 'Asturias', liso('#0066ff') + '<path d="M27 7h6v8h8v6h-8v13h-6V21h-8v-6h8z" fill="#ffcc00"/>'], ['ic', 'Canarias', fr('v', '#fff #0768a9 #ffcc00')], ['ct', 'Cataluña', SENYERA],
+    ['pv', 'Euskadi', liso('#d52b1e') + aspas('#009b48', 5) + cruz('#fff', 5)], ['ga', 'Galicia', liso('#fff') + '<path d="M0 0l60 40" stroke="#0099cc" stroke-width="9"/>'], ['md', 'Madrid', liso('#c60b1e') + [[15, 14], [25, 14], [35, 14], [45, 14], [20, 26], [30, 26], [40, 26]].map(([x, y]) => astro(x, y, 4, '#fff')).join('')], ['va', 'Valencia', SENYERA + '<rect width="15" height="40" fill="#0f47af"/>'],
+    ['pirata', 'Pirata', liso('#111') + '<path d="M15 9l30 24M45 9L15 33" stroke="#fff" stroke-width="4" stroke-linecap="round"/>' + disco(30, 18, 9, '#fff') + '<rect x="25" y="24" width="10" height="6" fill="#fff"/>' + disco(26.500, 18, 2.500, '#111') + disco(33.500, 18, 2.500, '#111')],
+    ['arcoiris', 'Arcoíris', fr('h', '#e40303 #ff8c00 #ffed00 #008026 #004dff #750787')], ['meta', 'De cuadros', liso('#fff') + Array.from({ length: 24 }, (_, i) => (i % 6 + (i / 6 | 0)) % 2 ? '' : `<rect x="${i % 6 * 10}" y="${(i / 6 | 0) * 10}" width="10" height="10" fill="#111"/>`).join('')], ['blanca', 'Me rindo', liso('#fff')]
+  ];
+  const MAS = [
+    ['il', 'Israel', liso('#fff') + caja2(0, 5, 60, 5, '#0038b8') + caja2(0, 30, 60, 5, '#0038b8') + '<path d="M30 13l6.060 10.500H23.940zM30 27l6.060-10.500H23.940z" fill="none" stroke="#0038b8" stroke-width="1.600"/>'],
+    ['ps', 'Palestina', fr('h', '#111 #fff #007a3d') + pico('#ce1126', 22)], ['ru', 'Rusia', fr('h', '#fff #0039a6 #d52b1e')], ['at', 'Austria', fr('h', '#ed2939 #fff #ed2939')], ['hu', 'Hungría', fr('h', '#ce2939 #fff #477050')],
+    ['bg', 'Bulgaria', fr('h', '#fff #00966e #d62612')], ['lt', 'Lituania', fr('h', '#fdb913 #006a44 #c1272d')], ['lv', 'Letonia', fr('h', '#9e3039*2 #fff #9e3039*2')], ['ee', 'Estonia', fr('h', '#0072ce #111 #fff')], ['lu', 'Luxemburgo', fr('h', '#ed2939 #fff #00a1de')],
+    ['cz', 'Chequia', fr('h', '#fff #d7141a') + pico('#11457e', 28)], ['sk', 'Eslovaquia', fr('h', '#fff #0b4ea2 #ee1c25') + '<path d="M12 11h12v11q0 6-6 9-6-3-6-9z" fill="#ee1c25" stroke="#fff" stroke-width="1.500"/>'],
+    ['si', 'Eslovenia', fr('h', '#fff #005da4 #ed1c24') + '<path d="M10 6h10v9q0 5-5 7-5-2-5-7z" fill="#005da4" stroke="#ed1c24"/>'], ['hr', 'Croacia', fr('h', '#f00 #fff #171796') + '<rect x="24" y="12" width="12" height="14" fill="#fff" stroke="#f00"/>' + caja2(24, 12, 4, 4.700, '#f00') + caja2(32, 12, 4, 4.700, '#f00') + caja2(28, 16.700, 4, 4.700, '#f00') + caja2(24, 21.300, 4, 4.700, '#f00') + caja2(32, 21.300, 4, 4.700, '#f00')],
+    ['rs', 'Serbia', fr('h', '#c6363c #0c4076 #fff') + '<path d="M15 10h10v10q0 5-5 7-5-2-5-7z" fill="#c6363c" stroke="#fff"/>'],
+    ['gr', 'Grecia', fr('h', '#0d5eaf #fff #0d5eaf #fff #0d5eaf #fff #0d5eaf #fff #0d5eaf') + caja2(0, 0, 22, 22.200, '#0d5eaf') + '<path d="M11 0v22.200M0 11.100h22" stroke="#fff" stroke-width="4.400"/>'],
+    ['tr', 'Turquía', liso('#e30a17') + luna(22, 20, 9, '#fff') + astro(35, 20, 4.500, '#fff')], ['is', 'Islandia', nordica('#02529c', '#fff', '#dc1e35')], ['sco', 'Escocia', liso('#005eb8') + aspas('#fff', 6)], ['eng', 'Inglaterra', liso('#fff') + cruz('#ce1124', 7)],
+    ['ad', 'Andorra', fr('v', '#10069f #fedd00 #d50032') + disco(30, 20, 4, '#c7a15a')], ['mc', 'Mónaco', fr('h', '#ce1126 #fff')], ['mt', 'Malta', fr('v', '#fff #cf142b')], ['am', 'Armenia', fr('h', '#d90012 #0033a0 #f2a800')],
+    ['ge', 'Georgia', liso('#fff') + cruz('#f00', 6) + [[13, 9], [47, 9], [13, 31], [47, 31]].map(([x, y]) => `<path d="M${x - 3.500} ${y}h7M${x} ${y - 3.500}v7" stroke="#f00" stroke-width="2.200"/>`).join('')],
+    ['ue', 'Unión Europea', liso('#003399') + Array.from({ length: 12 }, (_, i) => astro(30 + Math.sin(i / 6 * Math.PI) * 11, 20 - Math.cos(i / 6 * Math.PI) * 11, 2, '#fc0')).join('')],
+    ['bo', 'Bolivia', fr('h', '#d52b1e #f9e300 #007934')], ['ec', 'Ecuador', fr('h', '#ffdd00*2 #034ea2 #ed1c24') + disco(30, 20, 4, '#8a5a2b')], ['py', 'Paraguay', fr('h', '#d52b1e #fff #0038a8') + disco(30, 20, 3.500, '#f6b40e')],
+    ['uy', 'Uruguay', fr('h', '#fff #0038a8 #fff #0038a8 #fff #0038a8 #fff #0038a8 #fff') + caja2(0, 0, 22, 22.200, '#fff') + disco(11, 11, 6, '#fcd116')], ['cu', 'Cuba', fr('h', '#002a8f #fff #002a8f #fff #002a8f') + pico('#cf142b', 26) + astro(9, 20, 4.500, '#fff')],
+    ['rd', 'Rep. Dominicana', caja2(0, 0, 30, 20, '#002d62') + caja2(30, 0, 30, 20, '#ce1126') + caja2(0, 20, 30, 20, '#ce1126') + caja2(30, 20, 30, 20, '#002d62') + cruz('#fff', 7)], ['pr', 'Puerto Rico', fr('h', '#ed0000 #fff #ed0000 #fff #ed0000') + pico('#0050f0', 26) + astro(9, 20, 4.500, '#fff')],
+    ['cr', 'Costa Rica', fr('h', '#002b7f #fff #ce1126*2 #fff #002b7f')], ['pa', 'Panamá', liso('#fff') + caja2(30, 0, 30, 20, '#d21034') + caja2(0, 20, 30, 20, '#005293') + astro(15, 10, 4, '#005293') + astro(45, 30, 4, '#d21034')],
+    ['hn', 'Honduras', fr('h', '#00bce4 #fff #00bce4') + [[22, 17], [38, 17], [30, 20], [22, 23], [38, 23]].map(([x, y]) => astro(x, y, 2, '#00bce4')).join('')], ['sv', 'El Salvador', fr('h', '#0f47af #fff #0f47af') + disco(30, 20, 3.500, '#c9a227')],
+    ['ni', 'Nicaragua', fr('h', '#0067c6 #fff #0067c6') + '<path d="M30 16.500l4 6.500h-8z" fill="#c9a227"/>'], ['gt', 'Guatemala', fr('v', '#4997d0 #fff #4997d0') + disco(30, 20, 4, '#6c9a3c')], ['jm', 'Jamaica', liso('#009b3a') + '<path d="M0 0l30 20L0 40zM60 0L30 20l30 20z" fill="#111"/>' + aspas('#fed100', 6)],
+    ['in', 'India', fr('h', '#ff9933 #fff #138808') + '<circle cx="30" cy="20" r="5" fill="none" stroke="#000080" stroke-width="1.500"/>'], ['pk', 'Pakistán', liso('#01411c') + caja2(0, 0, 15, 40, '#fff') + luna(35, 20, 9, '#fff') + astro(42, 14, 3, '#fff')],
+    ['kr', 'Corea del Sur', liso('#fff') + disco(30, 20, 8, '#cd2e3a') + '<path d="M22 20a8 8 0 0 0 16 0a4 4 0 0 0-8 0a4 4 0 0 1-8 0z" fill="#0047a0"/><path d="M10 9l7-5M43 4l7 5M10 31l7 5M43 36l7-5" stroke="#111" stroke-width="3"/>'],
+    ['id', 'Indonesia', fr('h', '#ce1126 #fff')], ['th', 'Tailandia', fr('h', '#a51931 #f4f5f8 #2d2a4a*2 #f4f5f8 #a51931')], ['vn', 'Vietnam', liso('#da251d') + astro(30, 20, 9, '#ff0')], ['ph', 'Filipinas', fr('h', '#0038a8 #ce1126') + pico('#fff', 26) + disco(9, 20, 3.500, '#fcd116')],
+    ['au', 'Australia', liso('#00008b') + UNION + astro(15, 30, 5, '#fff') + [[45, 9], [52, 18], [45, 32], [39, 20]].map(([x, y]) => astro(x, y, 2.600, '#fff')).join('')], ['nz', 'Nueva Zelanda', liso('#00247d') + UNION + [[45, 9], [52, 17], [45, 31], [39, 19]].map(([x, y]) => astro(x, y, 3.600, '#fff') + astro(x, y, 2.200, '#cc142b')).join('')],
+    ['sa', 'Arabia Saudí', liso('#006c35') + '<path d="M14 14h32M18 20h24" stroke="#fff" stroke-width="3"/><path d="M16 28h28" stroke="#fff" stroke-width="2"/>'], ['ae', 'Emiratos', fr('h', '#00732f #fff #111') + caja2(0, 0, 15, 40, '#f00')],
+    ['eg', 'Egipto', fr('h', '#ce1126 #fff #111') + disco(30, 20, 3.500, '#c09300')], ['dz', 'Argelia', fr('v', '#006233 #fff') + luna(29, 20, 8, '#d21034') + astro(35, 20, 3.500, '#d21034')], ['tn', 'Túnez', liso('#e70013') + disco(30, 20, 10, '#fff') + luna(29, 20, 6, '#e70013') + astro(32.500, 20, 3, '#e70013')],
+    ['sn', 'Senegal', fr('v', '#00853f #fdef42 #e31b23') + astro(30, 20, 5, '#00853f')], ['cm', 'Camerún', fr('v', '#007a5e #ce1126 #fcd116') + astro(30, 20, 5, '#fcd116')], ['gh', 'Ghana', fr('h', '#ce1126 #fcd116 #006b3f') + astro(30, 20, 6, '#111')], ['ng', 'Nigeria', fr('v', '#008751 #fff #008751')],
+    ['za', 'Sudáfrica', fr('h', '#e03c31*13 #fff*3 #007749*8 #fff*3 #001489*13') + '<path d="M0 3l25 17L0 37z" fill="#007749"/><path d="M0 8l17 12L0 32z" fill="#ffb81c"/><path d="M0 11l13 9L0 29z" fill="#111"/>'],
+    ['ke', 'Kenia', fr('h', '#111*6 #fff #b00*6 #fff #060*6') + '<ellipse cx="30" cy="20" rx="5" ry="10" fill="#b00" stroke="#111" stroke-width="2"/>'], ['et', 'Etiopía', fr('h', '#078930 #fcdd09 #da121a') + disco(30, 20, 8, '#0f47af') + astro(30, 20, 5, '#fcdd09', true)],
+    ['ir', 'Irán', fr('h', '#239f40 #fff #da0000') + disco(30, 20, 3, '#da0000')], ['iq', 'Irak', fr('h', '#ce1126 #fff #111') + '<path d="M24 20h12" stroke="#007a3d" stroke-width="3"/>'], ['lb', 'Líbano', fr('h', '#ed1c24 #fff*2 #ed1c24') + '<path d="M30 12l9 13H21z" fill="#00a651"/>']
+  ];
+  const MASR = [
+    ['ara', 'Aragón', SENYERA + '<rect x="6" y="12" width="12" height="15" fill="#fff" stroke="#111"/><path d="M12 12v15M6 19.500h12" stroke="#da121a" stroke-width="2"/>'], ['bal', 'Baleares', SENYERA + caja2(0, 0, 22, 20, '#5b2c83') + caja2(8, 7, 6, 7, '#fff')],
+    ['cant', 'Cantabria', fr('h', '#fff #da121a')], ['clm', 'Castilla-La Mancha', fr('v', '#b5121b #fff')], ['cyl', 'Castilla y León', caja2(0, 0, 30, 20, '#c8102e') + caja2(30, 0, 30, 20, '#fff') + caja2(0, 20, 30, 20, '#fff') + caja2(30, 20, 30, 20, '#c8102e') + disco(15, 10, 4, '#ffcc00') + disco(45, 30, 4, '#ffcc00') + disco(45, 10, 4, '#7b3f9e') + disco(15, 30, 4, '#7b3f9e')],
+    ['ext', 'Extremadura', fr('h', '#00ab39 #fff #111')], ['rio', 'La Rioja', fr('h', '#e30a17 #fff #00a650 #ffd700')], ['mur', 'Murcia', liso('#9b154a') + [[8, 8], [15, 8], [8, 15], [15, 15]].map(([x, y]) => disco(x, y, 2.500, '#ffd700')).join('') + [[45, 26], [52, 26], [48.500, 32]].map(([x, y]) => disco(x, y, 2.500, '#ffd700')).join('')],
+    ['nav', 'Navarra', liso('#d50032') + disco(30, 20, 7, '#ffd700')]
+  ];
+  // España, luego países y comunidades por orden alfabético, y al final las de broma
+  const REG = ['an', 'as', 'ic', 'ct', 'pv', 'ga', 'md', 'va'], BROMA = ['pirata', 'arcoiris', 'meta', 'blanca'], alfa = (a, b) => a[1].localeCompare(b[1], 'es');
+  const PAISES = [BASE[0], ...[...BASE.slice(1).filter(x => !REG.includes(x[0]) && !BROMA.includes(x[0])), ...MAS].sort(alfa), ...[...BASE.filter(x => REG.includes(x[0])), ...MASR].sort(alfa), ...BASE.filter(x => BROMA.includes(x[0]))];
+  const llano = t => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const telaDe = p => `<svg viewBox="0 0 60 40" preserveAspectRatio="none" aria-hidden="true">${(PAISES.find(x => x[0] === p) || PAISES[0])[2]}<rect x="1" y="1" width="58" height="38" fill="none" stroke="${T}" stroke-width="2"/></svg>`;
+  const miPais = () => { try { const p = localStorage.getItem('kofufu-bandera'); if (PAISES.some(x => x[0] === p)) return p; } catch { /* sin memoria */ } return 'es'; };
 
   /* ---------- escenario ---------- */
   const REBOTE = 'cubic-bezier(.2, 1.5, .5, 1)', CAIDA = 'cubic-bezier(.5, 0, .9, .6)', FRENO = 'cubic-bezier(.1, .8, .3, 1)';
@@ -145,6 +218,52 @@ const Emotes = (() => {
       s.chorro(30, c, a.x, a.y, { vx: [-380, 380], vy: [-420, -60], g: 780, an: [9, 18], giro: 700, dur: [1.2, 1.8] }); await w(520);
       s.chorro(16, c, a.x, a.y, { vx: [-260, 260], vy: [-340, -60], g: 780, an: [9, 18], giro: 700, dur: [1, 1.4] }); await w(1250);
     },
+    async bandera(s, a, _, pais) {
+      const t = s.t, n = 12, an2 = t * 1.26, al = an2 * 2 / 3, baja = Math.max(0, t * 1.85 - a.y), y = a.y + baja, px = a.x - t * .64;
+      if (baja) an(a.el, { translate: ['0 0', `0 ${baja}px`] }, 200, { fill: 'forwards', easing: FRENO }); // que la bandera no se salga por arriba
+      const g = s.pieza(`<svg viewBox="0 0 8 100" preserveAspectRatio="none"><rect x="1.500" y="1.500" width="5" height="97" fill="#ffd9a8" stroke="${T}" stroke-width="3"/></svg>`, px, y - t * .42, t * .1);
+      g.style.top = y - t * 1.42 + 'px'; g.style.height = t * 2 + 'px';
+      const tela = s.pieza(Array.from({ length: n }, (_, i) => `<i style="position:absolute;overflow:hidden;top:0;left:${i * an2 / n}px;width:${an2 / n + .6}px;height:${al}px"><b style="position:absolute;top:0;left:${-i * an2 / n}px;width:${an2}px;height:${al}px">${telaDe(pais)}</b></i>`).join(''), px, y, an2, 'emo-tela');
+      tela.style.left = px + t * .04 + 'px'; tela.style.top = y - t * 1.38 + 'px'; tela.style.height = al + 'px';
+      for (const x of [g, tela]) an(x, { translate: [`0 ${t * 1.2}px`, '0 0'], opacity: [0, 1] }, 280, { easing: REBOTE });
+      [...tela.children].forEach((x, i) => { const k = t * .075 * (i + 1) / n; an(x, { translate: ['0 0', `0 ${k}px`, '0 0', `0 ${-k}px`, '0 0'] }, 640, { iterations: Infinity, delay: -i * 62 }); });
+      s.son('bandera'); an(a.el, { rotate: ['-7deg', '7deg', '-7deg'], translate: [`0 ${baja}px`, `0 ${baja - 6}px`, `0 ${baja}px`] }, 520, { iterations: 5, delay: 200 });
+      an(g, { rotate: ['-3deg', '3deg', '-3deg'] }, 520, { iterations: 5, delay: 200 }); an(tela, { rotate: ['-3deg', '3deg', '-3deg'] }, 520, { iterations: 5, delay: 200 }); g.style.transformOrigin = '50% 100%'; tela.style.transformOrigin = `0 ${t * 1.9}px`;
+      s.chorro(14, D.chispa, a.x, y - t * .9, { vx: [-190, 190], vy: [-200, -30], g: 380, cada: 150, an: [9, 18], dur: [.8, 1.1] });
+      await w(2800); for (const x of [g, tela]) an(x, { opacity: [1, 0], translate: ['0 0', `0 ${t * .5}px`] }, 200, { fill: 'forwards' }); await w(180);
+    },
+    async dormir(s, a) {
+      const t = s.t; s.son('ronquido');
+      an(a.el, { rotate: ['0deg', '-16deg', '-13deg', '-16deg', '-13deg', '-16deg'], translate: ['0 0', `0 ${t * .08}px`, `0 ${t * .04}px`, `0 ${t * .08}px`, `0 ${t * .04}px`, `0 ${t * .08}px`] }, 2700, { fill: 'forwards' });
+      for (let i = 0; i < 5; i++) {
+        const z = s.pieza(D.zeta, a.x + t * .5, a.y - t * .35, t * (.26 + i * .05));
+        an(z, { translate: ['0 0', `${t * .45}px ${-t * .3}px`, `${t * .7}px ${-t * .62}px`, `${t * 1.15}px ${-t * .9}px`], rotate: ['-12deg', '12deg', '-8deg', '12deg'], scale: [.4, 1, 1.1, 1.25], opacity: [0, 1, 1, 0] }, 1300, { fill: 'forwards' }); await w(480);
+      }
+      await w(500); s.son('sale'); s.texto('¡Eh!', a.x + t * .9, a.y + t * .1, '#f3dc6b');
+      an(a.el, { rotate: ['-16deg', '8deg', '0deg'], translate: [`0 ${t * .08}px`, `0 ${-t * .3}px`, '0 0'] }, 320, { easing: FRENO, fill: 'forwards' }); await w(650);
+    },
+    async yunque(s, a, b) {
+      const t = s.t, l = Math.sign(b.x - a.x) || 1;
+      an(a.el, { rotate: ['0deg', l * -14 + 'deg', l * -14 + 'deg', '0deg'] }, 1000); s.son('lanza');
+      an(b.el, { translate: ['0 0', '-3px 0', '3px 0', '0 0'] }, 90, { iterations: 7 });
+      const p = s.pieza(D.yunque, b.x, b.y - t * .62, t * 1.1, 'emo-peg');
+      await an(p, { translate: [`0 ${-(b.y + t * 1.5)}px`, '0 0'] }, 420, { easing: CAIDA, fill: 'both', delay: 320 }).finished;
+      s.son('clonc'); s.texto('¡Clonc!', b.x, b.y + t * .95, '#c3a2ff');
+      an(b.el, [{ scale: '1 1', translate: '0 0' }, { scale: '1.45 .3', translate: `0 ${t * .35}px`, offset: .07 }, { scale: '1.45 .3', translate: `0 ${t * .35}px`, offset: .64 }, { scale: '.82 1.28', translate: `0 ${-t * .12}px`, offset: .78 }, { scale: '1.1 .9', translate: '0 0', offset: .9 }, { scale: '1 1', translate: '0 0' }], 2000);
+      an(p, [{ translate: '0 0', rotate: '0deg' }, { translate: `0 ${t * .5}px`, offset: .06 }, { translate: `0 ${t * .5}px`, rotate: '0deg', offset: .52 }, { translate: `${l * t * .9}px ${t * .1}px`, rotate: l * 50 + 'deg', opacity: 1, offset: .76 }, { translate: `${l * t * 1.3}px ${t * 1.7}px`, rotate: l * 130 + 'deg', opacity: 0 }], 2000, { fill: 'forwards' });
+      s.chorro(10, D.chispa, b.x, b.y + t * .3, { vx: [-280, 280], vy: [-240, -20], g: 800, an: [12, 22], dur: [.5, .9] });
+      await w(2050); p.remove();
+    },
+    async aplauso(s, a, b) {
+      const t = s.t, l = Math.sign(b.x - a.x) || 1, x = a.x + l * t * 1.05, y = a.y + t * .12;
+      const m1 = s.pieza(D.mano, x - t * .17, y, t * .58, 'emo-peg'), m2 = s.pieza(D.mano, x + t * .17, y, t * .58, 'emo-peg'); m2.style.scale = '-1 1';
+      for (const [m, k] of [[m1, -1], [m2, 1]]) an(m, { translate: [`${k * t * .24}px 0`, '0 0', `${k * t * .24}px 0`], rotate: [k * 22 + 'deg', '0deg', k * 22 + 'deg'] }, 200, { iterations: 10 });
+      an(a.el, { translate: ['0 0', '0 -4px', '0 0'] }, 200, { iterations: 10 }); s.son('aplauso');
+      an(b.el, { translate: ['0 0', `0 ${-t * .26}px`, '0 0'], rotate: ['0deg', l * -8 + 'deg', '0deg'] }, 500, { iterations: 4, easing: 'ease-out' });
+      s.chorro(14, D.chispa, b.x, b.y - t * .2, { vx: [-200, 200], vy: [-230, -30], g: 420, cada: 120, an: [10, 20], dur: [.8, 1.1] });
+      await w(350); s.texto('¡Bravo!', b.x, b.y + t * .92, '#f3dc6b'); await w(1650);
+      for (const m of [m1, m2]) an(m, { opacity: [1, 0] }, 150, { fill: 'forwards' }); await w(150);
+    },
     async disparo(s, a, b) {
       const dx = b.x - a.x, dy = b.y - a.y, l = Math.sign(dx) || 1, ang = Math.atan2(dy, dx), ux = Math.cos(ang), uy = Math.sin(ang), gr = ang * 180 / Math.PI;
       const p = s.pieza(D.pistola, a.x + ux * s.t * .8, a.y + uy * s.t * .8, s.t * .74, 'emo-peg'); p.style.rotate = gr + 'deg'; p.style.scale = l > 0 ? '1 1' : '1 -1';
@@ -204,7 +323,7 @@ const Emotes = (() => {
   function lanzar(o, jugadores, { suena = false, raiz = document } = {}) {
     const de = jugadores.find(j => j.id === o.de), a = o.a == null ? null : jugadores.find(j => j.id === o.a);
     if (!de || !Object.hasOwn(HACE, o.tipo) || CONTRA.some(x => x[0] === o.tipo) !== !!a || document.hidden || cola.length > 7) return;
-    cola.push({ tipo: o.tipo, quienes: a ? [de, a] : [de], suena, raiz }); sigue();
+    cola.push({ tipo: o.tipo, quienes: a ? [de, a] : [de], suena, raiz, pais: o.tipo === 'bandera' ? String(o.pais || miPais()) : null }); sigue();
   }
   function sigue() {
     const espera = new Set(ocupados);
@@ -222,8 +341,8 @@ const Emotes = (() => {
         if (Math.abs(b.x - a.x) < hueco) { const l = Math.sign(b.x - a.x), m = Math.min(innerWidth - s.t * .8 - hueco / 2, Math.max(s.t * .8 + hueco / 2, (a.x + b.x) / 2)); a.x = m - l * hueco / 2; b.x = m + l * hueco / 2; }
       }
       await s.entra(...as);
-      if (quieto) { s.pieza(dibujoDe(x.tipo), as.at(-1).x, as.at(-1).y + s.t * .55, s.t * .6, 'emo-peg'); s.son({ tiro: 'pum', disparo: 'pum', bomba: 'bum', tomate: 'plof', bofetada: 'zas', llorar: 'llanto', corona: 'brillo' }[x.tipo] || x.tipo); await w(1500); }
-      else await HACE[x.tipo](s, a, b);
+      if (quieto) { s.pieza(dibujoDe(x.tipo), as.at(-1).x, as.at(-1).y + s.t * .55, s.t * .6, 'emo-peg'); s.son({ tiro: 'pum', disparo: 'pum', bomba: 'bum', tomate: 'plof', bofetada: 'zas', llorar: 'llanto', corona: 'brillo', dormir: 'ronquido', yunque: 'clonc' }[x.tipo] || x.tipo); await w(1500); }
+      else await HACE[x.tipo](s, a, b, x.pais);
       await s.sale(...as);
     } catch (e) { console.error(e); } finally {
       s.g.remove(); for (const q of as) q.icono?.classList.remove('emo-ido');
@@ -232,36 +351,40 @@ const Emotes = (() => {
   }
 
   /* ---------- panel para elegir ---------- */
-  let panel = null, para = null, partida = null, hasta = 0;
-  const cerrar = () => { const b = panel; panel = null; b?.remove(); $$('[data-emotes]').forEach(x => x.setAttribute('aria-expanded', 'false')); };
+  let panel = null, para = null, partida = null, hasta = 0, eligiendo = false;
+  const cerrar = () => { const b = panel; panel = null; eligiendo = false; b?.remove(); $$('[data-emotes]').forEach(x => x.setAttribute('aria-expanded', 'false')); };
   function pintar() {
     const e = partida(), mio = para === yo.id, j = e.jugadores.find(x => x.id === para);
     panel.innerHTML = `<header><h2>${mio ? 'Tú solo' : 'Contra ' + h(j.nombre)}</h2><button type="button" class="quitar" data-emo-cerrar aria-label="Cerrar emotes">${I.x}</button></header>
       <div class="emo-para" role="group" aria-label="A quién">${[...e.jugadores].sort((x, y) => (y.id === yo.id) - (x.id === yo.id)).map(x => `<button type="button" data-emo-para="${x.id}" aria-pressed="${x.id === para}">${avatar(x)}<span>${x.id === yo.id ? 'Yo' : h(x.nombre)}</span></button>`).join('')}</div>
-      <div class="emos">${botones(mio ? PROPIOS : CONTRA)}</div>`;
+      ${mio && eligiendo ? `<input type="search" class="emo-busca" data-emo-busca placeholder="Buscar bandera" aria-label="Buscar bandera" autocomplete="off"><div class="emo-paises"><button type="button" class="emo-volver" data-emo-volver>${I.x}<span>Otra cosa</span></button>${[...PAISES].sort((x, y) => (y[0] === miPais()) - (x[0] === miPais())).map(([c, n]) => `<button type="button" data-emo-pais="${c}">${telaDe(c)}<span>${n}</span></button>`).join('')}</div>` : `<div class="emos">${botones(mio ? PROPIOS : CONTRA)}</div>`}`;
     frenar();
   }
-  function frenar() { const q = hasta - Date.now(), g = panel && $('.emos', panel); if (!g) return; g.classList.toggle('espera', q > 0); if (q > 0) setTimeout(frenar, q + 10); }
+  function frenar() { const q = hasta - Date.now(), g = panel && $('.emos, .emo-paises', panel); if (!g) return; g.classList.toggle('espera', q > 0); if (q > 0) setTimeout(frenar, q + 10); }
   function abrir(estado, quien) {
     if (!estado()?.jugadores.some(j => j.id === yo.id)) return aviso('Solo los jugadores de la partida pueden mandar emotes.');
-    partida = estado; para = quien ?? yo.id;
+    partida = estado; para = quien ?? yo.id; eligiendo = false;
     if (!panel) { panel = document.createElement('section'); panel.className = 'emo-panel'; panel.setAttribute('aria-label', 'Emotes'); document.body.append(panel); $$('[data-emotes]').forEach(x => x.setAttribute('aria-expanded', 'true')); }
     pintar();
   }
-  async function mandar(tipo, a) {
+  async function mandar(tipo, a, pais) {
     if (Date.now() < hasta) return;
     hasta = Date.now() + 1600; frenar(); if (navigator.vibrate) navigator.vibrate(20);
-    try { await enviar(`/partidas/${partida().id}/emote`, { tipo, a }); } catch (x) { if (x.estado !== 429) aviso(x.message, true); }
+    try { await enviar(`/partidas/${partida().id}/emote`, { tipo, a, ...(tipo === 'bandera' ? { pais: pais || miPais() } : {}) }); } catch (x) { if (x.estado !== 429) aviso(x.message, true); }
   }
   document.addEventListener('click', ev => {
     if (!panel) return; const b = ev.target.closest('button');
     if (!panel.contains(ev.target)) { if (!b?.matches('[data-emotes], [data-para]')) cerrar(); return; }
     if (!b) return;
     if ('emoCerrar' in b.dataset) { cerrar(); $$('[data-emotes]').find(x => x.offsetParent)?.focus(); }
-    else if (b.dataset.emoPara) { para = +b.dataset.emoPara; pintar(); $(`[data-emo-para="${para}"]`, panel).focus(); }
+    else if ('emoVolver' in b.dataset) { eligiendo = false; pintar(); }
+    else if (b.dataset.emote === 'bandera') { eligiendo = true; pintar(); }
+    else if (b.dataset.emoPais) { try { localStorage.setItem('kofufu-bandera', b.dataset.emoPais); } catch { /* sin memoria */ } mandar('bandera', null, b.dataset.emoPais); if (document.body.dataset.p === 'pantalla') cerrar(); }
+    else if (b.dataset.emoPara) { para = +b.dataset.emoPara; eligiendo = false; pintar(); $(`[data-emo-para="${para}"]`, panel).focus(); }
     else if (b.dataset.emote) { mandar(b.dataset.emote, para === yo.id ? null : para); if (document.body.dataset.p === 'pantalla') cerrar(); }
   }, true);
+  document.addEventListener('input', ev => { if (!ev.target.matches?.('[data-emo-busca]')) return; const q = llano(ev.target.value.trim()); for (const b of $$('[data-emo-pais]', ev.target.parentNode)) b.hidden = !!q && !llano(b.textContent).includes(q); });
   document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && panel) { cerrar(); $$('[data-emotes]').find(x => x.offsetParent)?.focus(); } });
 
-  return { lanzar, abrir, cerrar, abierto: () => !!panel, mandarSolo(estado, tipo) { partida = estado; return mandar(tipo, null); }, botones, PROPIOS, CONTRA };
+  return { lanzar, abrir, cerrar, abierto: () => !!panel, mandarSolo(estado, tipo) { partida = estado; return mandar(tipo, null); }, botones, PROPIOS, CONTRA, PAISES, telaDe, miPais };
 })();

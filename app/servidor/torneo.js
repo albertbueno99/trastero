@@ -13,6 +13,33 @@ export function barajar(v) { v = [...v]; for (let i = v.length - 1; i > 0; i--) 
 // Orden clásico de cabezas de serie: reparte los huecos por todo el cuadro.
 function orden(n) { let o = [0]; while (o.length < n) { const t = o.length * 2; o = o.flatMap(x => [x, t - 1 - x]); } return o; }
 
+/** Las que han pasado de ronda se vuelven a sortear: parejas al azar que evitan, por este orden, misma persona y mismo origen.
+    canciones: [{id, usuario, origen}], en número par → [[a, b], ...] */
+export function emparejar(canciones) {
+  const jefes = [], grupo = new Map();
+  for (const c of canciones) { let g = c.origen ? jefes.findIndex(o => mismoOrigen(o, c.origen) >= .84) : -1; if (g < 0) { g = jefes.length; jefes.push(c.origen || '\0' + c.id); } grupo.set(c.id, g); }
+  const choque = (x, y) => (x.usuario === y.usuario ? 1000 : 0) + (grupo.get(x.id) === grupo.get(y.id) ? 1 : 0);
+  const coste = P => { let t = 0; for (let i = 0; i < P.length; i += 2) t += choque(P[i], P[i + 1]); return t; };
+  let mejor = null, minimo = Infinity;
+  for (let v = 0; v < 60 && minimo > 0; v++) {
+    const P = barajar(canciones); let c = coste(P);
+    // se deshacen los cruces malos cambiando de pareja mientras mejore
+    for (let sigue = true; sigue && c > 0;) {
+      sigue = false;
+      for (let i = 0; i < P.length && c > 0; i++) for (let j = i + 1; j < P.length; j++) {
+        if (i >> 1 === j >> 1) continue;
+        const antes = choque(P[i], P[i ^ 1]) + choque(P[j], P[j ^ 1]); if (!antes) continue;
+        [P[i], P[j]] = [P[j], P[i]];
+        const d = choque(P[i], P[i ^ 1]) + choque(P[j], P[j ^ 1]) - antes;
+        if (d < 0) { c += d; sigue = true; } else [P[i], P[j]] = [P[j], P[i]];
+      }
+    }
+    if (c < minimo) { minimo = c; mejor = P; }
+  }
+  const R = []; for (let i = 0; i < mejor.length; i += 2) R.push([mejor[i].id, mejor[i + 1].id]);
+  return R;
+}
+
 /** canciones: [{id, usuario, origen}] → [[a, b|null], ...] de la primera ronda */
 export function sortear(canciones) {
   const n = canciones.length, tam = tamano(n), partidos = tam / 2, libres = tam - n;
